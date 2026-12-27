@@ -6,19 +6,49 @@ what the official docs don't say yet:
 
 - **Measured behaviour**: the touch pad has no position (so no swipes), tilt axes and
   signs, the 63-byte limit on reports to the Bot, the speaker's response (faint below
-  1 kHz), streaming PCM and mixing samples in viper, palette precision and LED dim
-  levels, battery readings on the charger, hardware internals. Each fact carries the date
-  and firmware it was measured on.
+  1 kHz), streaming PCM and mixing samples in viper, recording Opus, palette precision
+  and LED dim levels, flash speeds, battery readings on the charger, hardware internals.
+  Each fact carries the date and firmware it was measured on.
 - **SDK names that differ from the docs** (`talGetCupTemperature`, `talGetSwitch`,
   `talMpyPushMessage`), and the undocumented `mpy_message` / `mpyvm_event` messaging
   between a Bot and a running mug app.
-- **Gotchas**: loops that don't sleep kill the app, files vanish on redeploy (use NVS),
-  Studio debug runs are never installs (so auto-start can't work from one), and more.
+- **Gotchas**: loops (and long imports) that don't pause lose the mug, files vanish on
+  redeploy (use NVS), `audio_service` drops callbacks you don't keep, chunked HTTP
+  replies arrive empty, Studio debug runs are never installs (so auto-start can't work
+  from one), and more.
+- **Studio beyond its docs**: driving it from a script (its local API and run log, to
+  redeploy and watch a mug without the window), Bot HTTP routes the mug can reach, and
+  why uploads of many files time out.
 - **Community tools**: [mugsim](https://github.com/kimslawson/mugsim) (desktop simulator, with sound),
   [mugreel](https://github.com/kimslawson/mugreel) (demo GIFs and movies),
   [mugui](https://github.com/kimslawson/mugui) (input, settings, dialogs, and the mug fonts
   with mugtext, Mug Sans among them), the icon editor and the Mug Launcher, plus the app
   patterns they share.
+
+## What you can ask it
+
+Ask in your own words; the skill comes in when the work is about the mug. For example:
+
+- *"Make a mug app where tilting rolls a marble around a maze."* It writes the
+  MicroPython with mugui's input, sized for 32 × 16, and tries it in mugsim before the mug.
+- *"My app works for a few seconds and then the mug goes back to its home screen."* It
+  knows the usual causes (a loop with no pause, a long import, a dropped callback) and
+  how to tell them apart in Studio's log.
+- *"Can the mug do swipes? Can it play two sounds at once? How loud is it below 500 Hz?"*
+  It answers from measurements, and says when something hasn't been measured yet,
+  suggesting a small probe app to find out.
+- *"Add a settings menu that remembers the brightness."* mugui's menus, kept in NVS so
+  they survive a redeploy.
+- *"Let me answer a question on the mug from my phone,"* or *"send voice messages
+  between two mugs."* The Bot side, the messages between Bot and mug, and the limits
+  on each.
+- *"Make a demo GIF of my app."* A short mugreel script films it, with no mug needed.
+- *"Put all my apps on the mug at once."* The Mug Launcher, which packs them into one
+  install that switches apps from the chat.
+- *"I'm away from the mug: test this anyway."* mugsim and mugreel scripts, and (with
+  your OK) redeploying through a running Studio.
+- *"What should we tell the PixelMug team?"* The doc fixes it has collected, written up
+  to send.
 
 It's meant to sit beside the official **`pixelmug-studio`** skill, not replace it:
 
