@@ -177,6 +177,14 @@ responses, so pick services that send `Content-Length`).
     check within about 6 s, and the app was dead until it was reinstalled.
   - A pause of ≥ 60 ms per frame fixed it (85 s of spinning ran clean). `pyxel.run`
     paces itself.
+  - **Long setup work counts too.** **[Measured 2026-12-26, fw 01.01.0143]** An app that
+    built tone tables at startup (about 10 s of `math.sin`, with only a 1 ms pause every
+    ~0.4 s) lost Studio's WebREPL connection about 11 s after starting. The mug went back
+    to its home screen with no traceback, twice.
+    - Doing the same work in bursts of about 20 ms, each followed by a 20 ms
+      `time.sleep_ms`, ran cleanly (about 8 s of setup).
+    - Do the same for any long computation outside the frame loop: precomputing, parsing,
+      decoding.
   - The docs give only polling and log noise as the reasons for a delay. **→ docs**
 - **Settings belong in NVS.**
   - NVS survives redeploys (measured, Dec 2026, through mugui.Settings) and OTA
@@ -437,6 +445,10 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
    - *Found (2026-12-04, firmware before 0142):* a loop with no `time.sleep_ms()` made the
      mug stop answering Studio's WebREPL check within about 6 seconds. The app was then
      dead until it was reinstalled. A pause of 60 ms or more per frame fixed it.
+   - *Found again (fw 0143, 2026-12-26), outside a frame loop:* about 10 s of startup
+     computing with a 1 ms pause only every ~0.4 s dropped the connection after about
+     11 s. The app vanished to the home screen with no error. Computing in ~20 ms bursts
+     with 20 ms pauses fixed it.
    - *Suggest:* state it as a rule, with the reason, so it reads as required rather than
      tidy.
 

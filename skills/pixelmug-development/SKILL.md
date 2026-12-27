@@ -41,7 +41,8 @@ half 1.
 
 1. **Every loop iteration must sleep.** A loop with no `time.sleep_ms` stops the mug
    answering Studio within about 6 s, and the app is dead until reinstalled. Pace each
-   frame by about 40-60 ms, or use `pyxel.run`.
+   frame by about 40-60 ms, or use `pyxel.run`. Long setup work counts too: compute in
+   ~20 ms bursts with a sleep after each.
 2. **The touch pad is one on/off pad.** There are no swipes, drags or positions.
    **Holding it 1 s exits the app.** Use tap, double tap, triple tap (counted in your
    own code) and short presses, then motion: tilt, shake, knocks.

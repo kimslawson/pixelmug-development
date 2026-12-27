@@ -82,7 +82,8 @@ simulated: images, tilemaps, micropyxel's sound, BDF fonts, PixelDust, BLE, sock
 Those raise `NotImplementedError` with the call's name.
 
 **Sound** (`audio_service`): PCM playback goes to the page. Press **Sound on**, and tick
-*as the mug's speaker* to hear it faint below 1 kHz, as the mug plays it. The playback
+*as the mug's speaker* to hear it faint below 1 kHz, as the mug plays it (a filter fitted
+to the 2026-12-26 measurement, within about 4 dB from 315 Hz up). The playback
 queue holds 200 ms and drains in real time, so a full one raises `EAGAIN` as on the mug.
 Recording gives 16 kHz PCM from the computer's microphone (**Mic on**), or a made-up
 "tsk-boom" 0.3 s in. There's no Opus, VAD or spectrum analyser. `@micropython.viper`
@@ -395,7 +396,7 @@ All are Studio projects (Bot + MPY) in `pixelmug-apps/`, and each runs in mugsim
 | caffiend | a caffeine model, time zone lookup, a drink picker with sound |
 | dialogue (Holler) | mugui `Remote`: questions between mugs through a Bot, a WebApp and links |
 | launcher | bundling apps, pushMessage protocol, auto-start, command links, battery log |
-| mugsynth | an 8-track sampler: `audio_service` PCM mixed in viper, microphone recording, a step grid for one pad and tilt |
+| mugsynth | an 8-track sampler: sampled TR-style kits, `audio_service` PCM mixed in viper, microphone recording, a step grid for one pad and tilt |
 | muguidemo | a tour of the mugui dialogs |
 | sysprobe, inputprobe, color-probe, fontprobe, fontlab | probes, as above |
 | `shared/mugui/examples/lamp` | the smallest whole app with `Input` + `Settings` |
