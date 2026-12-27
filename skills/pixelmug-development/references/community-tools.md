@@ -86,9 +86,20 @@ Those raise `NotImplementedError` with the call's name.
 to the 2026-12-26 measurement, within about 4 dB from 315 Hz up). The playback
 queue holds 200 ms and drains in real time, so a full one raises `EAGAIN` as on the mug.
 Recording gives 16 kHz PCM from the computer's microphone (**Mic on**), or a made-up
-"tsk-boom" 0.3 s in. There's no Opus, VAD or spectrum analyser. `@micropython.viper`
+"tsk-boom" 0.3 s in. Opus runs with a stand-in codec (mugsim's "Opus" packets are 8-bit
+mu-law, so an app's Opus code works but real Opus packets are refused), and there's a
+`spectrum_analyzer` with the firmware's API (Goertzel filters on 16 log-spaced bands). No
+VAD. `@micropython.viper`
 code runs as plain Python, if it gets stand-ins for `ptr8`/`ptr16`/`ptr32` (memoryview
 casts) on CPython.
+
+**Two mugs at once**: run one mugsim per mug, each on its own port. On real mugs a Bot
+sits between them (a report from one mug, a `pushMessage` to the other).
+`examples/relay.py` plays that Bot, passing every report from each mugsim to the others,
+and `examples/pair` is a two-mug app to try it with. A stand-in for a Bot with more logic
+uses the same calls: `GET /state?since=N&fv=F` (new log lines; a report is a line of kind
+`"event"`), `POST /message`, and `POST /touch`, `/tilt` and `/shake` to drive the inputs.
+Pages on this computer may call them too.
 
 What it can't tell you: speed (the mug is about 200 × slower), memory, MicroPython
 differences (CPython doubles, not float32), and the Bot or WebApp side. Each run uses a
@@ -296,9 +307,21 @@ and switches between them from the Bot, with no reinstall.
 
 - **Bundle**: list the app folders in `apps.txt`, then run
   `python3 -B pixelmug-apps/launcher/tools/bundle.py` (or `--list my.txt`, or pass
-  names). Each app is copied to `mpy/apps/<name>/` (generated, not in git) with its
-  icon. They share one copy of mugui and mugtext, and the launcher's `mps.json` merges
-  their dependencies. Run it again after changing an app.
+  names). Each app is packed into one compressed file, `mpy/apps/<name>.app`, with
+  `apps/index.json` listing the apps and their icons (generated, not in git). They share
+  one copy of mugui and mugtext, and the launcher's `mps.json` merges their dependencies.
+  Run it again after changing an app.
+- **Why packed**: Studio's upload costs about 0.6 s per file, and its cleanup before each
+  upload times out with too many files on the mug (half 1, section 4). Packing took the
+  bundle from 98 files to 23, and a start from about 2 minutes (often failing) to about 50 s.
+- **Mounted, not unpacked**: the launcher mounts the running app's pack at `/app` as a
+  read-only filesystem written in Python (`PackFS`, via `os.mount`) and runs it there.
+  Small files are inflated into memory when opened; big stored ones (Mugsynth's kits) are
+  read from the pack a slice at a time. What an app writes goes to `appdata/<name>/`.
+  Apps mount in about 5 ms and run about a second after `/run` (unpacking took up to 26 s,
+  since the flash writes slowly). In desktop Python, packs are unpacked instead.
+  `bundle.py --plain` gives loose folders. An app's `tools/prebuild.py` runs before it's
+  packed.
 - **Apps must read input through `mugui.Input`** (the bundler warns if one doesn't).
   Each runs in its own folder as its working directory. Its modules are dropped when it
   stops, so two apps' `config.py` files don't collide.
@@ -382,11 +405,17 @@ stream, `deinit()`, `init(enable_input=True, …)`, read the 16 kHz frames, then
 that doesn't yield. Cache the expensive drawing (shading, maps), and log the fps and
 `gc.mem_free()` now and then, not every frame.
 
+**Big tables as data**: a table written as Python code costs a compile and a run at
+import, which can't pause; Flags' 57 KB `flags.py` took about 4.5 s and lost Studio. Flags
+keeps `flags.py` as the source and has `tools/prebuild.py` write `flags.json`, which loads
+in about 0.4 s.
+
 **Probes**: when a fact is in doubt, measure it on the mug with a small probe app and
 write down the date and firmware. `sysprobe` reports the chip, memory, flash, modules and
 speed. `inputprobe` logs touch and motion. `color-probe` tests palette limits and
 precision. `fontprobe` measures fonts. `speakerprobe` plays tones for a frequency
-response. Record it with QuickTime rather than `ffmpeg -f avfoundation`, which has dropped
+response. `vfsprobe` checks that a filesystem written in Python mounts and imports, and
+times the flash. Record it with QuickTime rather than `ffmpeg -f avfoundation`, which has dropped
 samples and made the tones look short.
 
 ## 9. Example apps
@@ -398,13 +427,14 @@ All are Studio projects (Bot + MPY) in `pixelmug-apps/`, and each runs in mugsim
 | labyrinth | mugui `Input` (downhill tilt), `Settings` + `SettingsMenu`. The cleanest small example |
 | sketchy | tilt drawing, shake to erase, an Erase? dialog |
 | bricka-breaka | a tilt game, Sfx with music and loops, power-ups |
-| flags | 197 flags as palette art, tilt to browse, a flag pixel editor |
+| flags | 197 flags as palette art, tilt to browse, a flag pixel editor; its table loaded as JSON |
 | daylight-globe | a shaded 3D globe at ~5 fps, IP location, DatePicker with time |
 | moon-calendar | astronomy, IP place and date order, DatePicker, dim-level tuning |
 | caffiend | a caffeine model, time zone lookup, a drink picker with sound |
 | dialogue (Holler) | mugui `Remote`: questions between mugs through a Bot, a WebApp and links |
 | launcher | bundling apps, pushMessage protocol, auto-start, command links, battery log |
 | mugsynth | an 8-track sampler: sampled TR-style kits, `audio_service` PCM mixed in viper, microphone recording, a step grid for one pad and tilt |
+| mugtalk | push-to-talk voice messages between mugs: recording and playing through `audio_service`, a Bot relay over its HTTP routes, a stand-in relay for two mugsims |
 | muguidemo | a tour of the mugui dialogs |
 | sysprobe, inputprobe, color-probe, fontprobe, fontlab | probes, as above |
 | mugui's `examples/lamp` | the smallest whole app with `Input` + `Settings` (in the public mugui repo) |

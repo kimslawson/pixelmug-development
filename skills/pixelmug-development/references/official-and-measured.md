@@ -159,6 +159,16 @@ consequences and bugs it doesn't mention.
     servers".
   - The Bot runs in the Studio server, not in the tab, but closing the tab stops it.
     Report this on Discord.
+- **Big uploads are slow, and the cleanup before them can time out.** **[Studio
+  source; measured 2026-12-27, Studio v0.1.4, fw 0143]**
+  - Before each upload Studio deletes every file on the mug in one WebREPL command, and
+    every WebREPL operation gives up after 15 s (`src/deploy.mjs`, `src/webrepl.mjs`).
+  - With about 100 files that cleanup took about 12 s, and often went over. The start then
+    fails with "WebREPL operation timed out" before any file is sent, and nothing retries.
+  - Each file then costs about 0.6 s of round trips plus about 3.5 s per 100 KB: 98 files
+    and 1.1 MB took about 100 s on every start.
+  - Keep the file count low: pack many small files into one and unpack on the mug
+    (`deflate` is in the firmware). The Mug Launcher does this (see half 2).
 - **A swallowed error.** **[Measured 2026-12-13]** "Could not load device slots. Check
   the bot token and network" hides the cloud's real error (`src/creator.mjs`,
   `botSlots`). One case was code 10207, "bot token invalid or not usable", which was
@@ -185,7 +195,22 @@ responses, so pick services that send `Content-Length`).
       `time.sleep_ms`, ran cleanly (about 8 s of setup).
     - Do the same for any long computation outside the frame loop: precomputing, parsing,
       decoding.
+  - **Importing a big module is long work too.** **[Measured 2026-12-27, fw 0143]**
+    - Flags' 57 KB `flags.py` (a table of 197 flags written as Python) took 1.8 s to
+      compile and 2.7 s to run: about 4.5 s in one `import`, with no way to pause inside
+      it. Studio lost the mug every time (and sometimes since 2026-12-26).
+    - The same table as JSON loads in about 0.4 s. Keep big tables as data files, not
+      code, or split them across modules imported with a pause between.
   - The docs give only polling and log noise as the reasons for a delay. **→ docs**
+- **The flash reads fast and writes slowly.** **[Measured 2026-12-27, fw 0143]** A 128 KB
+  file wrote at about 60 KB/s and read back at about 670 KB/s; 32 seek-and-read slices of
+  4 KB took 84 ms in all. Read big data in place rather than copying or unpacking it at
+  run time: unpacking a 553 KB app took 26 s. **→ docs**
+- **A filesystem written in Python can be mounted.** **[Measured 2026-12-27, fw 0143]**
+  `os.mount` accepts an object with MicroPython's user-filesystem methods (`stat`,
+  `ilistdir`, `open`, `chdir`, `getcwd`…). Imports, packages, `chdir`, relative `open` in
+  text and binary, and `json.load` all work from it (`pixelmug-apps/vfsprobe`: 14 of 14).
+  The Mug Launcher serves each app from its pack this way. **→ docs**
 - **Settings belong in NVS.**
   - NVS survives redeploys (measured, Dec 2026, through mugui.Settings) and OTA
     (official answer, 2026-12-21), but not a factory reset. Files don't survive a
@@ -562,6 +587,32 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
       `input_gain` 25.0 by default.
     - *Suggest:* say how many chunks (or milliseconds) the queue holds, what the depths
       count, and the default and useful range of `input_gain`.
+
+17. **Studio's cleanup before an upload times out on bigger apps.**
+    - *Now:* not mentioned. Studio clears the mug with one WebREPL `exec`, and every
+      WebREPL operation times out after 15 s.
+    - *Found (Studio 0.1.4, fw 0143, 2026-12-27):* with about 100 files on the mug the
+      cleanup took about 12 s, and starts often failed there ("WebREPL operation timed
+      out") with no retry. Each file also costs about 0.6 s of round trips (mkdir/chdir,
+      put, stat) plus about 29 KB/s of data, so 100 files and 1 MB take about 100 s per start.
+    - *Suggest:* a longer timeout for the cleanup, or deleting in batches; a retry when a
+      start times out; fewer round trips per file; and skipping files that haven't changed.
+
+18. **Long imports and slow flash writes.**
+    - *Now:* not mentioned.
+    - *Found (fw 0143, 2026-12-27):* importing a 57 KB module took about 4.5 s (1.8 s to
+      compile, 2.7 s to run) with no pause possible, and Studio's WebREPL check lost the
+      mug every time. The flash writes at about 60 KB/s but reads at about 670 KB/s.
+    - *Suggest:* say how long Studio's liveness check waits; mention that big modules
+      block that long (and whether precompiled `.mpy` files are supported, which would
+      skip the compile); give the flash's write and read speeds.
+
+19. **Mounting a filesystem written in Python works: document it?**
+    - *Now:* not mentioned.
+    - *Found (fw 0143, 2026-12-27):* `os.mount` takes a Python object with the
+      user-filesystem methods, and imports, `chdir`, relative paths and `json.load` all
+      work from it. We use it to serve apps from packed files without writing them out.
+    - *Suggest:* say whether this is supported for apps to rely on.
 
 ## 14. Bubble App and the Agents store
 
