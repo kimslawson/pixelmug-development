@@ -73,3 +73,7 @@ real coordinates, LAN addresses, tokens, device or Bot ids.
 This repository is a mirror. The skill is developed together with the tools it
 describes, and copied here by a script, so a pull request is carried over by hand rather
 than merged here directly.
+
+## License
+
+[MIT](LICENSE).
