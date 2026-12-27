@@ -1,6 +1,6 @@
 {
   "name": "pixelmug-development",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Community layer on the official PixelMug platform: measured hardware behaviour, SDK names that differ from the docs, gotchas, and the community tools (mugui, mug fonts, mugsim, mugreel, Mug Launcher) for writing device-side MicroPython for the PixelMug S1. Use beside the official pixelmug-studio skill.",
   "author": { "name": "kimslawson", "url": "https://github.com/kimslawson" },
   "homepage": "https://github.com/kimslawson/pixelmug-development",

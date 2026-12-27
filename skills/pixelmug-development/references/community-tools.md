@@ -99,8 +99,9 @@ casts) on CPython.
 sits between them (a report from one mug, a `pushMessage` to the other).
 `examples/relay.py` plays that Bot, passing every report from each mugsim to the others,
 and `examples/pair` is a two-mug app to try it with. A stand-in for a Bot with more logic
-uses the same calls: `GET /state?since=N&fv=F` (new log lines; a report is a line of kind
-`"event"`), `POST /message`, and `POST /touch`, `/tilt` and `/shake` to drive the inputs.
+uses the same calls: `GET /state?since=N&fv=F` (new lines in `logs`; a report is a line
+of kind `"event"`, the app's prints are kind `"app"`), `POST /message` with
+`{"text": "…"}`, and `POST /touch`, `/tilt` and `/shake` to drive the inputs.
 Pages on this computer may call them too.
 
 What it can't tell you: speed (the mug is about 200 × slower), memory, MicroPython

@@ -89,10 +89,15 @@ half 1.
 4. **Try it in mugsim first** (`python3 sim.py <project>`). Then run it on the mug.
    mugsim can't show speed (the mug is about 200 × slower), memory, or MicroPython
    quirks.
-5. **Make a demo** with mugreel once it works.
-6. **Keep personal data out**: no real coordinates (use the Greenwich placeholder),
+5. **When the user is away from the mug**, test with mugreel scripts (inputs, `find()`,
+   the app's reports) and mugsim's HTTP calls. A running Studio can redeploy from a
+   script, and its run log can be followed (half 1, "Driving Studio from a script"), but
+   ask first, since a redeploy replaces what the mug is running. Leave what needs hands
+   and ears (sound, how a gesture feels) for when they're back.
+6. **Make a demo** with mugreel once it works.
+7. **Keep personal data out**: no real coordinates (use the Greenwich placeholder),
    tokens, LAN addresses or device ids in code, logs, GIFs or docs.
-7. **Report what the docs should say.** When you find something new that the docs get
+8. **Report what the docs should say.** When you find something new that the docs get
    wrong or leave out, add it to half 1 with its tag and **→ docs**, so it can go back to
    the PixelMug team.
 

@@ -189,6 +189,55 @@ consequences and bugs it doesn't mention.
   - The worked example is the Mugtalk app's `bot/talk.js` (voice messages relayed between
     mugs), in the working repo.
 
+### Driving Studio from a script
+
+**[Studio source 0.1.4; used 2026-12-27, fw 0143]** None of this is documented.
+
+- **Run from source, as a long-lived process.** Install with
+  `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` and `npm run build`, then start
+  `node src/server.mjs --port 8787` in the background. Coding tools may stop a "preview
+  server" that looks idle, and stopping Studio stops the Bot.
+  - It prints `http://127.0.0.1:8787/#studioToken=…`, with a **new token every start**.
+    The sign-in and the Bot token live only in its memory, so after a restart the user
+    signs in again and sends the test-chat command again. Treat the Studio token as a
+    secret: keep it out of logs, commits and chat.
+- **Its local API takes the same token**, as `Authorization: Bearer <token>`:
+  - `GET /api/state`: the open project (`project.path`), the devices and whether they're
+    `ONLINE`, `runtimeConfig.autoRunMpy`, and `events.launches`. Each launch has a
+    `launchId`, a `state` (`running`, `completed`, `failed`…), `canRerun` and
+    `canRunMpyAgain`.
+  - `POST /api/run/rerun` with `{"launchId": …}` uploads `mpy/` again and starts it, as
+    the UI's rerun button does. It refuses while a launch is still deploying, and when
+    the Bot hasn't polled Studio in the last 10 s. **The Bot keeps running**, so this is
+    the way to try MPY changes. A Bot change needs an agent restart, and so the test-chat
+    command again. The Mug Launcher's 23 files and 791 KB took about 56 s.
+  - `POST /api/run/mpy/again` with `{"launchId": …}` runs the app again without
+    uploading, but only while that launch's WebREPL is still connected
+    (`canRunMpyAgain`).
+  - `POST /api/run/start` and `/api/run/stop` start and stop the whole run (start needs
+    the signed-in session). `POST /api/project/open` with `{"path": …}` refuses while a
+    run is going.
+  - Ask before redeploying: it replaces whatever the mug is running, perhaps something
+    the user (or another agent) is in the middle of.
+- **The run's log is a file**: `<project>/debug/run-<time>-<id>/events.log`, with the same
+  events in `events.jsonl`. Each line is
+  `[time][mpy|bot][log|info|warn|error][launch-<id>:<seq>] text`, so a script can follow a
+  run with `tail` and `grep` and wait for a line. The newest `debug/run-*` folder (by
+  time) is the current run. `WebREPL disconnected; application state unknown` means
+  Studio lost the mug: it slept, crashed, or blocked too long (§5). Keep `debug/` out of
+  git.
+- **A debug run's Bot always gets Studio's copy of the SDK.** Studio's loader
+  (`src/runtime/studio-sdk-loader.js`) resolves `@jeejio-bubble/bot` to its own
+  `node_modules`, whatever version the project installed, so that its debug adapter
+  patches the same `BubbleBot` class. A deployed Bot uses the project's own copy, so pin
+  the version Studio ships. Studio also puts its own `node_modules` on `NODE_PATH`,
+  which only `require()` uses, not ESM `import`. Other packages come from the project's
+  `node_modules`, so `npm install` in the project still matters.
+- **Studio sets some environment names itself**: `BOT_TOKEN`, `BOT_API_BASE_URL`,
+  `SERVE_WEBAPP`, `WEBAPP_HOST`, `WEBAPP_PORT`, `WEBAPP_URL`, `POLLING_PORT`,
+  `NODE_PATH`, `NODE_OPTIONS` and `NODE_ENV` (`src/project-environment.mjs`). A project
+  can't set them as its own variables, so use other names for app settings.
+
 ## 5. The MPY runtime
 
 Docs: *On-Device MicroPython → MPY basics*, and *Network* (HTTP/1.0 with no chunked
