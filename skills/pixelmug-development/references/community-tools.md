@@ -157,16 +157,19 @@ repo, `shared/mugui/sync.py` copies the package into the apps listed in its `APP
 inp = mugui.Input()            # starts g_sensor if there is one
 while True:
     dt = inp.frame()           # paces the frame (frame_ms=40), reads everything, returns seconds
-    for e in inp.events:       # "tap" "double" "triple"(triple=True) "left" "right" "away" "toward" "shake"
+    for e in inp.events:       # "tap" "double" "triple"(triple=True) "left" "right" "away" "toward" "shake" "spin"
         ...
     inp.pitch, inp.roll        # degrees; + = rim tipped left / away
+    inp.yaw                    # degrees, the mug's turn on the table (0-360)
     inp.downhill               # (x, y) in g: where a ball would roll (x + right, y + down)
     inp.accel, inp.pressed, inp.held_s
 ```
 
 Tilt steps fire past `tilt_deg` (12°) and repeat while held (`repeat_first_s`,
 `repeat_s`). A tilt counts as let go below 60 % of `tilt_deg`. A shake is
-`shake_jolts` (4) swings past `shake_g` (0.8 g) within 1 s. `invert_x` and `invert_y`
+`shake_jolts` (4) swings past `shake_g` (0.8 g) within 1 s. A spin is a turn of about a
+full circle on the table (`spin_deg`, 330°: hands stop short) within `spin_s` (3 s), at
+least 85 % of it one way, not counting readings while tipped past 45°. `invert_x` and `invert_y`
 flip `downhill`. **Use `mugui.Input` for all input in an app the launcher may run:**
 the launcher stops apps through its `between_frames` hook.
 
@@ -338,6 +341,11 @@ and switches between them from the Bot, with no reinstall.
   NVS (`launcher`/`app`).
 - **On the mug**: the icon view (tilt to slide, tap to run) and, on a double tap, a
   text view with a sliding list. Holding 1 s still exits to the mug's home screen.
+- **Spin to go home**: in any app, turning the mug a full circle on the table within 3 s
+  (mugui's `"spin"`) goes back to the apps screen, as `/home` does. **[Verified on the mug
+  2026-12-27, fw 0143]** Turn it without touching the pad: the first try dropped to the
+  mug's clock screen instead, most likely because a hand rested on the pad (the
+  firmware's 1 s quit). That cause is likely, not proven.
 - **[Verified on the mug 2026-12-23, fw 0143, Studio debug run]**: `/run`, `/home` and
   taps switch apps cleanly. pyxel restarts fine app after app, and free heap stayed at
   about 4.3 MB after four big apps.

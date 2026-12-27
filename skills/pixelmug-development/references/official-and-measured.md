@@ -348,6 +348,11 @@ Docs: *G-sensor* (readings, events, axes). **[Measured 2026-12-08, pre-142]**
   at ≥ 45 Hz.
 - **Yaw follows turning the mug on the table** (0-360°, gz up to about 280 °/s), with no
   drift seen over 6-8 s. It's usable as relative rotation.
+  - **[Measured 2026-12-27, fw 0143]** It's good enough for a gesture: a full turn by hand
+    within 3 s, summed from yaw changes frame by frame, was recognised on the mug.
+  - Whoever turns the mug must keep off the touch pad, or holding it for 1 s quits the
+    app (the firmware's long-press exit). A first try that dropped to the clock screen
+    was most likely that: likely, not proven.
 - Accel is the simplest tilt input: upright ≈ (0, 0, 1), ax ≈ −sin(tilt left),
   ay ≈ −sin(tilt toward the user).
 - Events:
