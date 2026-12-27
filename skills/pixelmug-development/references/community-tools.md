@@ -87,7 +87,9 @@ to the 2026-12-26 measurement, within about 4 dB from 315 Hz up). The playback
 queue holds 200 ms and drains in real time, so a full one raises `EAGAIN` as on the mug.
 Recording gives 16 kHz PCM from the computer's microphone (**Mic on**), or a made-up
 "tsk-boom" 0.3 s in. Opus runs with a stand-in codec (mugsim's "Opus" packets are 8-bit
-mu-law, so an app's Opus code works but real Opus packets are refused), and there's a
+mu-law, so an app's Opus code works but real Opus packets are refused). As on the mug,
+Opus recording gives packets only through `sink="event"` (the queue gives `read()`
+nothing), and each `poll()` hands over at most one frame. There's a
 `spectrum_analyzer` with the firmware's API (Goertzel filters on 16 log-spaced bands). No
 VAD. `@micropython.viper`
 code runs as plain Python, if it gets stand-ins for `ptr8`/`ptr16`/`ptr32` (memoryview
@@ -390,6 +392,16 @@ peak together just under 1.0. It wraps everything in `try` and goes silent if au
 missing (mugsim doesn't play micropyxel's sound). Put what matters between about 1 and 6 kHz (Pyxel `c4`, 1047 Hz, and up). Lower
 notes are faint, so give them bright tones (square, pulse, noise) whose overtones
 reach the loud band.
+
+**Voice between mugs** (`mugtalk`): one `audio_service` init with input, output and both
+Opus codecs. It records Opus at 16 kHz in 60 ms packets through `sink="event"`, keeping
+its `record_frame` callback in an attribute and calling `poll()` several times a frame.
+The recording goes to the Bot over a Bot HTTP route (`bot/talk.js`: declared under
+`/mps/talk/` in `package.json`, listening on `POLLING_PORT`, replying with
+`Content-Length` and `Connection: close`), which passes it to the other mugs. The URL it
+gives the mugs has the computer's LAN address in place of Studio's `.local` name.
+`tools/devrelay.mjs` stands in for the Bot between two mugsims. One `spectrum_analyzer`
+drives the meter, switched between microphone and speaker with `enable_on_pcm`.
 
 **Samples** (`mugsynth/mpy/engine.py`, `dsp.py`): one PCM stream plays at a time, so mix
 every voice yourself. Keep samples at 16 kHz (the speaker is about 8 dB down by 8 kHz),

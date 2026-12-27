@@ -52,8 +52,8 @@ half 1.
 4. **SDK names**: the docs' `talGetWaterTemperature` and `talGetDisplayOnOff` exist only
    on the `/ext` class. The wire names are `talGetCupTemperature` and `talGetSwitch`.
    `pushMessage` is the wire method `talMpyPushMessage`.
-5. **Bot → app**: `mpy_message.onMessage(callback)`, and **the callback gets the text**.
-   Queue it and handle it between frames.
+5. **Bot → app**: `mpy_message.onMessage(callback)`, and **the callback gets the text**
+   (one str argument). Queue it and handle it between frames.
 6. **App → Bot**: `mpyvm_event.report(mpyvm_event.INFO, 0, text)` arrives as
    `mpyVmEvent`. It's **cut to 63 bytes**, so send compact JSON and let the Bot write the
    sentences.
@@ -68,6 +68,8 @@ half 1.
     1 kHz (−15 dB at 800 Hz, −28 dB at 500 Hz, nothing measurable at 250 Hz). Pyxel note
     names are two octaves above standard (`a2` = 440 Hz). It's quiet by default, so raise
     the gains. Only one PCM stream plays at a time, so mix several voices yourself.
+    Keep a reference to every `audio_service` callback (it doesn't), and record Opus
+    with `sink="event"`, not the queue.
 11. **Bot side**: `talPrintText` fails while an MPY app runs. The battery level comes in
     steps of 20 and reads low on the charger. `CurChargingState` flickers, so debounce
     it for about 10 s.

@@ -83,14 +83,14 @@ documented (as of 2026-12-21). **→ docs**
 
 ### Bot → app: `mpy_message.onMessage`
 
-- **[Measured 2026-12-23, fw 01.01.0143]** `mpy_message.onMessage(callback)` registers the
-  handler, and **the callback gets the Bot's `pushMessage` text**. Taking the last
-  argument, and decoding it if it's bytes, works. The log showed `'{"run":"flags"}'`
-  arriving. Undocumented upstream. **→ docs**
-- **Not pinned down yet:** how many arguments the firmware passes, and of what type. The
-  Mug Launcher logs this once per run ("Launcher: onMessage got N argument(s): …"), so
-  its next run on the mug will settle it. Until then, accept any number of arguments.
+- **[Measured 2026-12-23 and 27, fw 01.01.0143]** `mpy_message.onMessage(callback)`
+  registers the handler, and **the firmware calls it with one argument: the Bot's
+  `pushMessage` text, as a str**. The log showed `'{"run":"flags"}'` arriving, and the
+  Mug Launcher logged "onMessage got 1 argument(s): str". A bound method passed straight
+  in works. Undocumented upstream. **→ docs**
 - Keep the callback tiny: queue the message and act on it in your loop, between frames.
+  Taking the last argument and decoding bytes, as below, costs nothing and also covers a
+  firmware that passes something else.
 
 ```python
 import mpy_message
@@ -176,11 +176,28 @@ consequences and bugs it doesn't mention.
 - Studio reads the Bot token only when the agent starts, so restart after changing it.
   Because the agent must restart, the user also has to send the test-chat command again
   (see the official skill). Batch Bot changes, and tell the user before a restart.
+- **Bot HTTP routes, beyond the official skill.** **[Studio source, 0.1.4, 2026-12-27]**
+  The official skill covers declaring them (`/mps/` paths in `package.json`'s `pixelmug`
+  `botHttpRoutes` or `botHttpRoutePrefixes`). What it leaves out:
+  - Studio forwards a declared route to `127.0.0.1:POLLING_PORT` (8817 unless Studio sets
+    it), and **the Bot itself must listen there** (`http.createServer(…).listen(port)`).
+    Studio checks prefixes when the agent starts: each must start with `/mps/`, end with
+    `/`, and not be `/mps/` alone.
+  - In a local debug run `STUDIO_BOT_PUBLIC_BASE_URL` is `http://pixelmug-studio.local:7979/`.
+    Phones and **mugs may not resolve `.local` names**, so a Bot that hands the URL to a
+    mug should swap in the computer's LAN address.
+  - The worked example is the Mugtalk app's `bot/talk.js` (voice messages relayed between
+    mugs), in the working repo.
 
 ## 5. The MPY runtime
 
 Docs: *On-Device MicroPython → MPY basics*, and *Network* (HTTP/1.0 with no chunked
 responses, so pick services that send `Content-Length`).
+
+- **A chunked reply comes back empty, and late.** **[Measured 2026-12-27, fw 0143]** A
+  Node reply with no `Content-Length` reached the mug's `requests` as an empty body that
+  wouldn't parse, and only after Node's 5 s keep-alive ran out. A Bot's HTTP routes
+  should send `Content-Length` and `Connection: close`. **→ docs**
 
 - **Every loop iteration must sleep.** **[Measured 2026-12-04, pre-142]**
   - A spin loop with no `time.sleep_ms` made the mug stop answering Studio's WebREPL
@@ -335,6 +352,27 @@ Docs: *Audio Service*, *MicroPyxel → sound / audio*, *Prompt Sound Player*.
   - The default `input_gain` is 25.0. Recording at 16 kHz worked after
     `deinit()` and `init(enable_input=True, …)`, and playback resumed after another
     `deinit()` and `init()`. **→ docs**
+- **Keep your own reference to `audio_service` callbacks.** **[Measured 2026-12-27, fw
+  0143]** `audio.on("record_frame", self._frame)`, with the bound method made on the
+  spot, crashed inside `audio.poll()` with "TypeError: 'str' object isn't callable" (a
+  tuple the next time): the module doesn't keep the callback alive, so it was collected
+  and its memory reused. Store it first (`self.on_frame = self._frame`, then
+  `audio.on("record_frame", self.on_frame)`). `mpy_message.onMessage` has worked with a
+  bound method passed straight in. **→ docs**
+- **Record Opus through events, not the queue.** **[Measured 2026-12-27, fw 0143]**
+  Opus recording with `sink="queue"` gave `read()` nothing at all. `sink="event"` with
+  a `record_frame` callback works, the way the official audio-opus-record example does
+  it. Call `poll()` several times a frame: each call hands over at most one frame. (PCM
+  through `sink="queue"` works, as Mugsynth records.) **→ docs**
+- **Input, output and both Opus codecs can be open at once**: `init(enable_input=True,
+  enable_output=True, with_opus_encoder=True, with_opus_decoder=True)` **[Measured
+  2026-12-27, fw 0143]**. Opus at 16 kHz in 60 ms packets came to 14.6 s in 18.7 KB,
+  about 1.3 KB/s.
+- **Make one `spectrum_analyzer` and keep it.** **[Measured 2026-12-27, fw 0143; likely,
+  not proven]** Making a new one at each switch between input and output rebooted the
+  mug, with no traceback, while making the third. One analyser, reused and switched only
+  with `enable_on_pcm(1)` / `enable_on_pcm(2)`, has held through repeated record and play
+  cycles. The docs already say to reuse one.
 
 **[Measured 2026-12-08, pre-142]**
 
@@ -421,8 +459,8 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      device page says how. The MPY module list doesn't include either module.
    - *Found (fw 01.01.0143, 2026-12-23):*
      - `mpy_message.onMessage(callback)` registers a handler, and the callback receives
-       the Bot's `pushMessage` text. Taking the last argument, and decoding it if it's
-       bytes, works. We haven't yet pinned down how many arguments it gets, or their type.
+       the Bot's `pushMessage` text: the firmware calls it with one argument, a str
+       (confirmed 2026-12-27). A bound method works as the callback.
      - `mpyvm_event.report(code, value, message)` sends an event the other way. `INFO`
        reaches the Bot and WebApp as `mpyVmEvent`, and `ERROR` as `mpyVmError`. The
        message is cut to 63 bytes (Studio's stand-in mirrors the firmware's
@@ -614,6 +652,27 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
       work from it. We use it to serve apps from packed files without writing them out.
     - *Suggest:* say whether this is supported for apps to rely on.
 
+20. **`audio_service`: callback lifetimes, and Opus recording.**
+    - *Now:* the Audio Service page shows `on()` and both sinks without caveats.
+    - *Found (fw 0143, 2026-12-27):*
+      - `audio.on("record_frame", obj.method)` with a bound method made on the spot
+        crashed later inside `poll()` ("'str' object isn't callable"): the module doesn't
+        keep the callback alive, so it was collected. Keeping a reference fixed it.
+      - Opus recording with `sink="queue"` gave `read()` nothing; `sink="event"` with a
+        `record_frame` callback works, at most one frame per `poll()`.
+      - A new `spectrum_analyzer` made at each switch between input and output rebooted
+        the mug on the third (reusing one works).
+    - *Suggest:* say that callbacks must be kept referenced (or have the module keep
+      them), say which sinks Opus recording supports, and how many frames a `poll()`
+      delivers.
+
+21. **The firmware's `requests` and chunked replies.**
+    - *Now:* the Network page says chunked responses aren't supported.
+    - *Found (fw 0143, 2026-12-27):* a chunked reply arrives as an empty body, and only
+      once the server's keep-alive (5 s in Node) closes the connection.
+    - *Suggest:* add that delay, and recommend `Content-Length` plus
+      `Connection: close` for Bot HTTP routes the MPY side calls.
+
 ## 14. Bubble App and the Agents store
 
 **[Measured 2026-12-07]**
@@ -644,11 +703,6 @@ what would settle it. They're worth asking the PixelMug team.
 - **Does auto-start survive a power cycle?** `talEnableMPSAutoStart()` returns `true`,
   but from a debug run there's nothing installed to start. *Settled by:* an installed
   app with auto-start on, then a power cycle.
-- **What exactly does `mpy_message.onMessage` pass to its callback?** The pushed text
-  arrives, and taking the last argument works, but the number of arguments and their
-  types aren't pinned down. The Mug Launcher now logs this once per run
-  ("Launcher: onMessage got N argument(s): …"). *Settled by:* that log line from the
-  next run on the mug, or the team's answer.
 - **What are the battery's specs, and how fast does it charge?** No capacity, runtime or
   charging specs are published. On the supplied USB-C-to-A cable the level rose about
   one 20 % step every 30 minutes, and it reads low while on the charger. *Settled by:*
