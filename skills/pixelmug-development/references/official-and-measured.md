@@ -274,10 +274,37 @@ Docs: *Water Temperature* (`temp`).
 ## 10. Sound and the speaker
 
 Docs: *Audio Service*, *MicroPyxel → sound / audio*, *Prompt Sound Player*.
+
+- **The speaker fades steadily below 1 kHz; there's no hard cutoff.** **[Measured
+  2026-12-26, fw 01.01.0143]** Pure tones at one level (−6 dBFS, volume 70), recorded
+  with a laptop microphone at 20 cm, in two passes that agreed within 1-3 dB:
+  - Relative to 1 kHz: −15 dB at 800 Hz, −18 dB at 630 Hz, −28 dB at 500 Hz, −33 dB at
+    400 Hz, −40 dB at 315 Hz. At 250 Hz and below, nothing could be told apart from the
+    room's noise.
+  - From 1 to 6.3 kHz it's roughly flat (within about ±5 dB, with a dip near 2.5 kHz).
+    It's down about 8 dB at 8-10 kHz and 15 dB at 12.5 kHz.
+  - Distortion is low: the 2nd and 3rd harmonics stay 15-50 dB below the tone.
+  - So put the parts that matter between about 1 and 6 kHz. Lower notes are faint but
+    there, and their overtones carry them.
+  - This replaces an earlier note (2026-12-08) that said the speaker "plays nothing below
+    ~800 Hz". That came from one phone recording of a sound with almost no low content.
+  - The probe app is `pixelmug-apps/speakerprobe` in the working repo. **→ docs**
+- **Streaming PCM keeps up, in real time.** **[Measured 2026-12-27, fw 0143]** An app
+  mixing 8 tracks of 16 kHz samples in viper, then writing 48 kHz PCM in 20 ms chunks
+  with `write(wait=False)` about 160 ms ahead, by `ticks_ms()`:
+  - The mixing took about 0.5 ms per chunk, with no gaps in 10 minutes.
+  - The queue-full error (`OSError`) came only while the queue first filled; retrying
+    the same chunk later worked.
+  - `get_playback_queue_depths()` read (3, 0) while about 160 ms was written ahead.
+    **→ docs**
+  - `audio.stats()` returns `playback_depth`, `idle`, `event_dropped`, `decode_depth`,
+    `active_play` (`id`, `state`), `output_volume`, `playback_count` and `input_gain`.
+  - The default `input_gain` is 25.0. Recording at 16 kHz worked after
+    `deinit()` and `init(enable_input=True, …)`, and playback resumed after another
+    `deinit()` and `init()`. **→ docs**
+
 **[Measured 2026-12-08, pre-142]**
 
-- **The speaker plays nothing below about 800 Hz.** Its energy lands at 1.2-7.5 kHz. Use
-  high notes and noise. **→ docs**
 - MicroPyxel note names are Pyxel's, **two octaves above standard**: `a2` is 440 Hz,
   `a4` 1760 Hz, `b4` about 1976 Hz. **→ docs**
 - **It's quiet by default.** Each channel's gain is 0.125. The tone gains are noise 0.6,
@@ -333,31 +360,180 @@ Docs: *Changelog*, and *MPY basics → MPS Auto Start*.
 
 ## 13. For the PixelMug team: suggested doc fixes
 
-Everything marked **→ docs** above, in one place, to pass back to the PixelMug team
-(Discord, or a pull request to `pixelmug-docs`):
+These are the findings marked **→ docs** above, gathered in one place and written so
+they can go straight to the PixelMug team, on Discord or as a pull request to
+`pixelmug-docs`. Each item says what the docs say now, what testing found (and when, on
+what firmware), and what would help. Unless noted, the testing was on a PixelMug S1 Pro
+with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
 
-1. **S1 RPC**: say that `talGetWaterTemperature` and `talGetDisplayOnOff` are `/ext`
-   aliases of `talGetCupTemperature` and `talGetSwitch`, that `pushMessage` is
-   `talMpyPushMessage`, and which other class methods are public.
-2. **MPY**: document `mpy_message.onMessage` (the callback gets the pushed text; say how
-   many arguments, and of what type) and
-   `mpyvm_event.report` (codes, the 63-byte limit, `mpyVmEvent`/`mpyVmError`).
-3. `talPrintText` fails while an MPY app runs.
-4. **Battery**: steps of 20, low readings on the charger, `CurChargingState`
-   flicker, and no reading from MPY.
-5. Auto-start from a debug run (`local-debug`) can't work, and how third parties get an
-   MPS record.
-6. Loops must sleep, or the mug stops answering WebREPL; the docs give only polling and log noise as reasons.
-7. NVS as the place for settings that survive redeploys.
-8. The clock is UTC with no time zone, unsynced at first.
-9. `NUM_COLORS = 16` against 0-254, and the default palette's colours.
-10. BDF glyphs with no pixels get zero width.
-11. Touch has no position (no swipes).
-12. `temp` trips need `check()`, have no hysteresis, and `set_unit()` doesn't convert
-    thresholds.
-13. The speaker's low cutoff (~800 Hz), the note-name octave, and the default gains.
-14. The changelog's version for the `temp` fix and auto-start (0142 or 0143).
-15. Sleep, OTA, Wi-Fi and factory-reset behaviour, from the Discord answers.
+1. **The S1 RPC names are aliases, which the docs don't say.**
+   - *Now:* the S1 RPC page lists `talGetWaterTemperature()` and `talGetDisplayOnOff()`,
+     imported from `@jeejio-bubble/bot/devices/pixelmug-s1/ext`.
+   - *Found:* the SDK also has a base class, `@jeejio-bubble/bot/devices/pixelmug-s1`,
+     whose `rpc` uses the firmware's names, `talGetCupTemperature()` and `talGetSwitch()`.
+     The `/ext` names are aliases that send those. `pushMessage()` sends the wire method
+     `talMpyPushMessage`, which is the name that shows in device logs and events. A
+     developer who registers the base class (as some community apps do) finds no
+     `talGetWaterTemperature`, no `pushMessage` and no `talPrintText`.
+   - *Also on the class but undocumented:* `talPrintWithRemoteFont`,
+     `talSetLocalTimeSyncEnabled`, `talMpyStartREPL`, `talMpyRebootStartREPL`,
+     `talMpyGetStudioState`.
+   - *Suggest:* a short note on the S1 RPC page naming both classes and the wire names,
+     and saying which of the extra methods third-party apps may use.
+
+2. **`mpy_message` and `mpyvm_event` aren't documented.**
+   - *Now:* the S1 RPC page says the running app "must handle" a `pushMessage`, but no
+     device page says how. The MPY module list doesn't include either module.
+   - *Found (fw 01.01.0143, 2026-12-23):*
+     - `mpy_message.onMessage(callback)` registers a handler, and the callback receives
+       the Bot's `pushMessage` text. Taking the last argument, and decoding it if it's
+       bytes, works. We haven't yet pinned down how many arguments it gets, or their type.
+     - `mpyvm_event.report(code, value, message)` sends an event the other way. `INFO`
+       reaches the Bot and WebApp as `mpyVmEvent`, and `ERROR` as `mpyVmError`. The
+       message is cut to 63 bytes (Studio's stand-in mirrors the firmware's
+       `char message[64]`). We confirmed this in Studio debug runs; Studio's README says
+       it works for installed apps too.
+   - *Suggest:* a device page for each module: the callback's signature and the context
+     it runs in, the report codes, the 63-byte limit, and whether reports from an
+     installed MPS go through the cloud.
+
+3. **`talPrintText` fails while an MPY app is running.**
+   - *Now:* not mentioned.
+   - *Found (2026-12-09):* the mug answers "Application-defined Error" while a MicroPython
+     app is running. Once the app exits (holding the pad 1 s), the same call works.
+   - *Suggest:* say so on the S1 RPC page. If it's intended, name the error. If it isn't,
+     consider it a bug.
+
+4. **Battery and charging readings need a caveat.**
+   - *Now:* `talGetBatteryLevel()` "reads battery level". `CurChargingState` carries a
+     boolean.
+   - *Found (fw 0143, 2026-12-24):*
+     - The level comes in steps of 20 (30, 50, 70, 90).
+     - On the charger it reads low. A mug that read 70 % just off the base read 30 % the
+       moment it went back on, then rose about one step every 30 minutes on the supplied
+       USB-C-to-A cable.
+     - `CurChargingState` flickers when the mug moves on its base, so apps need to
+       debounce it (we wait for 10 s of the same state).
+     - It's sent only on a change, so a Bot that restarts doesn't know the current state.
+     - The MPY side has no way to read the battery.
+   - *Suggest:* document the step size and the on-charger behaviour, say whether there's a
+     way to read the charging state on demand, and publish basic battery and charging
+     specs. An MPY battery API would also help apps that run without a Bot.
+
+5. **Auto-start can't work from a Studio debug run.**
+   - *Now:* the docs describe `talEnableMPSAutoStart()` with `STUDIO_MPS_ID` and
+     `STUDIO_MPS_VERSION`.
+   - *Found (2026-12-23):* in a debug run these are `local-debug` and `local`, and Studio
+     uploads over WebREPL instead of installing. The call returns `true`, but after a
+     power cycle the mug opens its home screen, because no installed app matches. A real
+     install needs an MPS record and Studio's cloud deployment. We couldn't find how a
+     third-party developer gets an MPS record.
+   - *Suggest:* a note on the auto-start section that it needs an installed app, and a
+     page on how third-party developers install for keeps.
+
+6. **Loops must sleep, or the app dies.**
+   - *Now:* the MPY basics page says to include a delay "to avoid continuously polling the
+     device or flooding the logs".
+   - *Found (2026-12-04, firmware before 0142):* a loop with no `time.sleep_ms()` made the
+     mug stop answering Studio's WebREPL check within about 6 seconds. The app was then
+     dead until it was reinstalled. A pause of 60 ms or more per frame fixed it.
+   - *Suggest:* state it as a rule, with the reason, so it reads as required rather than
+     tidy.
+
+7. **NVS is the place for data that must survive a redeploy.**
+   - *Now:* the MPY basics page warns that files may be deleted on the next load, and
+     suggests saving data to an external service.
+   - *Found:* `esp32.NVS` works from MPY and survives redeploys. The official Discord
+     answer (2026-12-21) confirms it survives OTA and is cleared only by unbinding.
+   - *Suggest:* recommend NVS for settings and small state, with its rules (namespace and
+     keys up to 15 characters, `commit()`) and what clears it.
+
+8. **The clock is UTC, with no time zone, and starts unsynced.**
+   - *Now:* the MPY basics page shows `time.ticks_ms()` but says nothing about wall time.
+   - *Found:* `time.localtime()` equals `time.gmtime()`, with the Unix epoch. Right after
+     power-on, until the clock syncs over Wi-Fi, the year can be unset. Apps that show
+     local time have to find the offset themselves (we use an IP time-zone service).
+   - *Suggest:* say how and when the clock is set, what to check before trusting it, and
+     whether the mug's time zone setting is available to MPY (the SDK has a
+     `talSetLocalTimeSyncEnabled` RPC).
+
+9. **`NUM_COLORS` and the default palette.**
+   - *Now:* the graphics page says palette indices 0-254 are valid. The runtime page lists
+     `NUM_COLORS = 16`.
+   - *Found (micropyxel 1.0.0, 2026-12-02):* indices 0-254 all work, with exact 24-bit
+     colours (255 raises `ValueError`). The default 16 colours aren't listed anywhere.
+   - *Suggest:* explain what `NUM_COLORS` means now, and list the 16 default colours, which
+     image quantising also uses.
+
+10. **BDF glyphs with no pixels get zero width.**
+    - *Now:* the fonts page shows `pyxel.Font` loading BDF.
+    - *Found (2026-12-09):* a glyph with no pixels gets zero advance, whatever its
+      `DWIDTH`. In fonts whose space is blank, "A B" draws as "AB".
+    - *Suggest:* fix it to honour `DWIDTH`, or document it as a known limitation.
+
+11. **The touch area has no position.**
+    - *Now:* the Touch page describes click, double click and `is_pressed()`, and calls it
+      a touch area.
+    - *Found (2026-12-08):* it's a single on/off pad. Every press from 57 to 829 ms came out
+      as `click`, and there's no position, so swipes and drags aren't possible. A touch of
+      1 s or more exits the app.
+    - *Suggest:* one sentence saying there's no position or swipe, and that the 1 s long
+      press is taken by the firmware. Developers coming from phones expect swipes.
+
+12. **`temp` trip thresholds have three surprises.**
+    - *Now:* the Water Temperature page describes `add_trip()` and the callbacks.
+    - *Found (2026-12-08):*
+      - Callbacks fire only from `temp.check()`, which the app's loop must call; `read()`
+        alone never fires them.
+      - There's no hysteresis, so a reading near the threshold chatters.
+      - `set_unit()` doesn't convert thresholds already set.
+    - *Suggest:* say all three on the page, and consider a hysteresis option.
+
+13. **The speaker's range, the note names and the default volume.**
+    - *Now:* the sound and audio pages describe the APIs but not the speaker.
+    - *Found:*
+      - *Frequency response (fw 0143, 2026-12-26).* Pure tones from 100 Hz to 12.5 kHz,
+        all at the same level, recorded with a laptop microphone at 20 cm.
+        - It's roughly flat from 1 to 6.3 kHz, and fades steadily below 1 kHz: −15 dB at
+          800 Hz, −28 dB at 500 Hz, −40 dB at 315 Hz relative to 1 kHz.
+        - Below about 250 Hz nothing was measurable above the room's noise.
+        - The top falls about 8 dB at 8-10 kHz and 15 dB at 12.5 kHz.
+        - We'd welcome the team's own response curve, measured with a proper microphone.
+      - *Note names (2026-12-08).* MicroPyxel's note names follow Pyxel, two octaves above
+        standard pitch (`a2` is 440 Hz).
+      - *Default gain (2026-12-08).* Each channel's default gain is 0.125, so effects are
+        very quiet until it and `output_volume` are raised.
+    - *Suggest:* a short "the speaker" section with the response curve and these numbers,
+      so sound designers put melodies where the speaker is loud and don't write bass lines
+      that disappear.
+
+14. **The changelog's version for the `temp` fix and auto-start.**
+    - *Now:* the changelog lists both under firmware 01.01.0143.
+    - *Found:* the Discord announcement on 2026-12-21 gave 01.01.0142 for both, and OTA
+      offered 0143 the next day.
+    - *Suggest:* check which release they belong to, and add a 0142 entry if it was a
+      separate release.
+
+15. **Sleep, OTA, Wi-Fi and factory reset, from the Discord answers.**
+    - *Now:* these official answers (2026-12-21/22) exist only on Discord.
+    - *Found there:*
+      - Screen-off sleep pauses the MicroPython VM, its timers and its clock; Wi-Fi stops
+        but keeps its credentials; movement or the button wakes it, and the app resumes.
+      - OTA doesn't format NVS on purpose.
+      - The mug connects to its preferred network first, then other saved ones in range.
+      - Unbinding clears the binding, Wi-Fi, the auto-start setting, MPS metadata, all NVS,
+        the time settings and SPIFFS, and keeps the firmware.
+    - *Suggest:* a device-behaviour page, so app developers can plan for sleep and resets.
+
+16. **How much the playback queue holds, and the default input gain.**
+    - *Now:* the playback page describes `open_stream()` and `write()`, and the
+      controller page calls `input_gain` a multiplier, but neither gives sizes or defaults.
+    - *Found (fw 0143, 2026-12-27):* writing 48 kHz PCM in 20 ms chunks about 160 ms
+      ahead, `get_playback_queue_depths()` read (3, 0), and `write(wait=False)` raised the
+      queue-full error only while the queue first filled. `stats()` reported
+      `input_gain` 25.0 by default.
+    - *Suggest:* say how many chunks (or milliseconds) the queue holds, what the depths
+      count, and the default and useful range of `input_gain`.
 
 ## 14. Bubble App and the Agents store
 
@@ -374,13 +550,31 @@ Everything marked **→ docs** above, in one place, to pass back to the PixelMug
 
 ## 15. Open questions
 
-None of these had been answered as of 2026-12-26:
+None of these had been answered as of 2026-12-26. Each says what we know so far and
+what would settle it. They're worth asking the PixelMug team.
 
-- How third-party developers get an MPS record and install for keeps.
-- Whether `mpyVmEvent` from an **installed** MPS comes through Bubble's cloud. Debug
-  runs relay reports through Studio, so an installed app is still untested.
-- Whether auto-start (for example the launcher's `/autostart on`) survives a power cycle.
-  That needs an installed app, not a `local-debug` run.
-- How many arguments `mpy_message.onMessage` passes, and of what type (section 2).
-- Battery specs, and charge rates on other cables.
-- The default palette's colours.
+- **How does a third-party developer install an app for keeps?** A Studio debug run
+  only uploads over WebREPL (MPS id `local-debug`). A real install needs an MPS record
+  in the Creator account and Studio's cloud deployment, which injects the real id. The
+  MPS list in a developer's Creator account was empty on 2026-12-23, and we found no
+  documented way to get a record. *Settled by:* the team's answer, or a documented publishing flow.
+- **Do reports from an installed app reach the Bot?** In debug runs, Studio relays
+  `mpyvm_event.report()` to the Bot over the LAN, and that works. Studio's README says
+  installed apps can report too, through Bubble's cloud, but we can't test it until we
+  can install one. *Settled by:* one installed app sending an `INFO` report.
+- **Does auto-start survive a power cycle?** `talEnableMPSAutoStart()` returns `true`,
+  but from a debug run there's nothing installed to start. *Settled by:* an installed
+  app with auto-start on, then a power cycle.
+- **What exactly does `mpy_message.onMessage` pass to its callback?** The pushed text
+  arrives, and taking the last argument works, but the number of arguments and their
+  types aren't pinned down. The Mug Launcher now logs this once per run
+  ("Launcher: onMessage got N argument(s): …"). *Settled by:* that log line from the
+  next run on the mug, or the team's answer.
+- **What are the battery's specs, and how fast does it charge?** No capacity, runtime or
+  charging specs are published. On the supplied USB-C-to-A cable the level rose about
+  one 20 % step every 30 minutes, and it reads low while on the charger. *Settled by:*
+  published specs, or comparing a USB-C-to-C cable and a wall charger.
+- **What are the 16 default palette colours?** They're used when nothing sets the
+  palette and when images are quantised, but they aren't documented or measured. mugsim
+  assumes Pyxel's 16. *Settled by:* a probe that reads them back with
+  `pyxel.color_rgb()` on the mug, or the team's list.

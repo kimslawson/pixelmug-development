@@ -62,8 +62,10 @@ half 1.
 9. **Colour**: indices 0-254 with exact RGB, despite `NUM_COLORS = 16`. Dim values glow
    brighter than their numbers (2-4 per channel is "barely there"). The default palette
    is unmeasured, so set your own.
-10. **Sound**: nothing below about 800 Hz plays. Pyxel note names are two octaves above
-    standard (`a2` = 440 Hz). It's quiet by default, so raise the gains.
+10. **Sound**: the speaker is loudest from about 1 to 6 kHz and fades steadily below
+    1 kHz (−15 dB at 800 Hz, −28 dB at 500 Hz, nothing measurable at 250 Hz). Pyxel note
+    names are two octaves above standard (`a2` = 440 Hz). It's quiet by default, so raise
+    the gains. Only one PCM stream plays at a time, so mix several voices yourself.
 11. **Bot side**: `talPrintText` fails while an MPY app runs. The battery level comes in
     steps of 20 and reads low on the charger. `CurChargingState` flickers, so debounce
     it for about 10 s.

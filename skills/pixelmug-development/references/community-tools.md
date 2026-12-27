@@ -77,9 +77,17 @@ adds a `mugsim` command.
 Simulated: `micropyxel` (drawing, palette, `text` in the built-in font only, `run`,
 events), `mpy_button`, `time`, `requests`/`urequests` (real network, HTTP/1.1),
 `g_sensor` (euler, attitude, accel from the controls, with no events), `esp32.NVS`,
-`micropython`, `mpy_message`, `mpyvm_event`, `gc`, `sys`. Not simulated: images,
-tilemaps, sound, BDF fonts, Audio Service, PixelDust, BLE, sockets. Those raise
-`NotImplementedError` with the call's name.
+`micropython`, `mpy_message`, `mpyvm_event`, `audio_service`, `gc`, `sys`. Not
+simulated: images, tilemaps, micropyxel's sound, BDF fonts, PixelDust, BLE, sockets.
+Those raise `NotImplementedError` with the call's name.
+
+**Sound** (`audio_service`): PCM playback goes to the page. Press **Sound on**, and tick
+*as the mug's speaker* to hear it faint below 1 kHz, as the mug plays it. The playback
+queue holds 200 ms and drains in real time, so a full one raises `EAGAIN` as on the mug.
+Recording gives 16 kHz PCM from the computer's microphone (**Mic on**), or a made-up
+"tsk-boom" 0.3 s in. There's no Opus, VAD or spectrum analyser. `@micropython.viper`
+code runs as plain Python, if it gets stand-ins for `ptr8`/`ptr16`/`ptr32` (memoryview
+casts) on CPython.
 
 What it can't tell you: speed (the mug is about 200 × slower), memory, MicroPython
 differences (CPython doubles, not float32), and the Bot or WebApp side. Each run uses a
@@ -102,7 +110,8 @@ mug.caption("Tilt: the marble rolls"); mug.tilt(right=15, seconds=1)
 mug.caption("Tap: another colour");    mug.tap(); mug.wait(1.5)
 mug.message('{"ask": {"text": "Coffee?"}}')    # a pushMessage
 mug.events                                     # what the app reported (mpyVmEvent)
-mug.save("demo.gif")                           # or .mp4, with sound (needs ffmpeg)
+mug.save("demo.gif")                           # or .mp4, with sound (needs ffmpeg): micropyxel's
+                                               # and audio_service PCM; the mic hears mugsim's stand-in
 ```
 
 The calls are `wait`, `tap(n)`, `hold`, `tilt(left=/right=/away=/toward=, seconds=)`,
@@ -346,7 +355,19 @@ with_opus_encoder=False, with_opus_decoder=False)` and `configure(output_volume=
 After `pyxel.init(start_audio=True)` it defines `pyxel.sounds(i).set(notes, tones,
 volumes, effects, speed)` and sets each channel's gain to share/tone-gain, so the layers
 peak together just under 1.0. It wraps everything in `try` and goes silent if audio is
-missing (mugsim has no sound). Keep the notes above about 800 Hz: Pyxel `a3` (880 Hz) and up.
+missing (mugsim doesn't play micropyxel's sound). Put what matters between about 1 and 6 kHz (Pyxel `c4`, 1047 Hz, and up). Lower
+notes are faint, so give them bright tones (square, pulse, noise) whose overtones
+reach the loud band.
+
+**Samples** (`mugsynth/mpy/engine.py`, `dsp.py`): one PCM stream plays at a time, so mix
+every voice yourself. Keep samples at 16 kHz (the speaker is about 8 dB down by 8 kHz),
+and mix them in viper functions; the same code runs on a desktop with memoryview casts as
+`ptr16`/`ptr32`. Then step the mix up to 48 kHz and `write(chunk, wait=False)` 20 ms
+chunks until you're about 160 ms ahead by `ticks_ms()`. On `OSError` keep the chunk
+and retry it next frame. Rotate a ring of buffers rather than reusing one, and start
+voices at the exact sample their step falls on, not at a frame. To record, end the
+stream, `deinit()`, `init(enable_input=True, …)`, read the 16 kHz frames, then
+`deinit()` and reopen for output.
 
 **Frame loop**: one `inp.frame()` per loop (it sleeps), or `pyxel.run`. Never a loop
 that doesn't yield. Cache the expensive drawing (shading, maps), and log the fps and
@@ -355,7 +376,9 @@ that doesn't yield. Cache the expensive drawing (shading, maps), and log the fps
 **Probes**: when a fact is in doubt, measure it on the mug with a small probe app and
 write down the date and firmware. `sysprobe` reports the chip, memory, flash, modules and
 speed. `inputprobe` logs touch and motion. `color-probe` tests palette limits and
-precision. `fontprobe` measures fonts.
+precision. `fontprobe` measures fonts. `speakerprobe` plays tones for a frequency
+response. Record it with QuickTime rather than `ffmpeg -f avfoundation`, which has dropped
+samples and made the tones look short.
 
 ## 9. Example apps
 
@@ -372,6 +395,7 @@ All are Studio projects (Bot + MPY) in `pixelmug-apps/`, and each runs in mugsim
 | caffiend | a caffeine model, time zone lookup, a drink picker with sound |
 | dialogue (Holler) | mugui `Remote`: questions between mugs through a Bot, a WebApp and links |
 | launcher | bundling apps, pushMessage protocol, auto-start, command links, battery log |
+| mugsynth | an 8-track sampler: `audio_service` PCM mixed in viper, microphone recording, a step grid for one pad and tilt |
 | muguidemo | a tour of the mugui dialogs |
 | sysprobe, inputprobe, color-probe, fontprobe, fontlab | probes, as above |
 | `shared/mugui/examples/lamp` | the smallest whole app with `Input` + `Settings` |

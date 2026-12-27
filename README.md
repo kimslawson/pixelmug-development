@@ -5,15 +5,16 @@ A Claude skill for building apps for the **PixelMug S1** (Pro / Lite), the mug w
 what the official docs don't say yet:
 
 - **Measured behaviour**: the touch pad has no position (so no swipes), tilt axes and
-  signs, the 63-byte limit on reports to the Bot, the speaker's ~800 Hz floor, palette
-  precision and LED dim levels, battery readings on the charger, hardware internals.
-  Each fact carries the date and firmware it was measured on.
+  signs, the 63-byte limit on reports to the Bot, the speaker's response (faint below
+  1 kHz), streaming PCM and mixing samples in viper, palette precision and LED dim
+  levels, battery readings on the charger, hardware internals. Each fact carries the date
+  and firmware it was measured on.
 - **SDK names that differ from the docs** (`talGetCupTemperature`, `talGetSwitch`,
   `talMpyPushMessage`), and the undocumented `mpy_message` / `mpyvm_event` messaging
   between a Bot and a running mug app.
 - **Gotchas**: loops that don't sleep kill the app, files vanish on redeploy (use NVS),
   Studio debug runs are never installs (so auto-start can't work from one), and more.
-- **Community tools**: [mugsim](https://github.com/kimslawson/mugsim) (desktop simulator),
+- **Community tools**: [mugsim](https://github.com/kimslawson/mugsim) (desktop simulator, with sound),
   [mugreel](https://github.com/kimslawson/mugreel) (demo GIFs and movies), mugui (input,
   settings, dialogs), mug fonts and mugtext, the icon editor and the Mug Launcher, plus
   the app patterns they share.
