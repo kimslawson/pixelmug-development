@@ -60,10 +60,10 @@ Docs: *Bot → Device RPC SDK → PixelMug S1 RPC*.
 
 **[SDK source, 0.1.11]** The SDK has two classes for the S1. The docs show only the second.
 
-| Class | Import | Temperature, display state | `pushMessage`, `talPrintText` |
-|---|---|---|---|
-| base | `@jeejio-bubble/bot/devices/pixelmug-s1` | `talGetCupTemperature`, `talGetSwitch` (the firmware's own names) | absent |
-| ext | `@jeejio-bubble/bot/devices/pixelmug-s1/ext` | `talGetWaterTemperature`, `talGetDisplayOnOff` (aliases that send the names above) | present |
+| Class | Import                                       | Temperature, display state                                                         | `pushMessage`, `talPrintText` |
+| ----- | -------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------- |
+| base  | `@jeejio-bubble/bot/devices/pixelmug-s1`     | `talGetCupTemperature`, `talGetSwitch` (the firmware's own names)                  | absent                        |
+| ext   | `@jeejio-bubble/bot/devices/pixelmug-s1/ext` | `talGetWaterTemperature`, `talGetDisplayOnOff` (aliases that send the names above) | present                       |
 
 - `pushMessage({message})` sends the wire method **`talMpyPushMessage`**. The device logs
   and events show that name, not `pushMessage`.
@@ -269,8 +269,8 @@ Docs: *G-sensor* (readings, events, axes). **[Measured 2026-12-08, pre-142]**
 Docs: *Water Temperature* (`temp`).
 
 - **[Measured 2026-12-08, pre-142]** `temp.read()` always returned 125.0.
-  - The fix came in 01.01.0142 (Discord, 2026-12-21). The docs' changelog lists it under
-    0143. **→ docs**
+  - The fix came in 01.01.0142 (Discord, 2026-12-21). The docs' changelog lists it
+    under firmware 01.01.0143. **→ docs**
   - On older firmware, treat 125.0 as "no reading". After the fix another developer
     read 42 °C from warm tap water.
 - **[Measured 2026-12-08]** Trip callbacks fire **only from `temp.check()`**, which your
@@ -375,6 +375,7 @@ what firmware), and what would help. Unless noted, the testing was on a PixelMug
 with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
 
 1. **The S1 RPC names are aliases, which the docs don't say.**
+   
    - *Now:* the S1 RPC page lists `talGetWaterTemperature()` and `talGetDisplayOnOff()`,
      imported from `@jeejio-bubble/bot/devices/pixelmug-s1/ext`.
    - *Found:* the SDK also has a base class, `@jeejio-bubble/bot/devices/pixelmug-s1`,
@@ -390,6 +391,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      and saying which of the extra methods third-party apps may use.
 
 2. **`mpy_message` and `mpyvm_event` aren't documented.**
+   
    - *Now:* the S1 RPC page says the running app "must handle" a `pushMessage`, but no
      device page says how. The MPY module list doesn't include either module.
    - *Found (fw 01.01.0143, 2026-12-23):*
@@ -406,6 +408,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      installed MPS go through the cloud.
 
 3. **`talPrintText` fails while an MPY app is running.**
+   
    - *Now:* not mentioned.
    - *Found (2026-12-09):* the mug answers "Application-defined Error" while a MicroPython
      app is running. Once the app exits (holding the pad 1 s), the same call works.
@@ -413,6 +416,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      consider it a bug.
 
 4. **Battery and charging readings need a caveat.**
+   
    - *Now:* `talGetBatteryLevel()` "reads battery level". `CurChargingState` carries a
      boolean.
    - *Found (fw 0143, 2026-12-24):*
@@ -429,6 +433,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      specs. An MPY battery API would also help apps that run without a Bot.
 
 5. **Auto-start can't work from a Studio debug run.**
+   
    - *Now:* the docs describe `talEnableMPSAutoStart()` with `STUDIO_MPS_ID` and
      `STUDIO_MPS_VERSION`.
    - *Found (2026-12-23):* in a debug run these are `local-debug` and `local`, and Studio
@@ -440,6 +445,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      page on how third-party developers install for keeps.
 
 6. **Loops must sleep, or the app dies.**
+   
    - *Now:* the MPY basics page says to include a delay "to avoid continuously polling the
      device or flooding the logs".
    - *Found (2026-12-04, firmware before 0142):* a loop with no `time.sleep_ms()` made the
@@ -453,6 +459,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      tidy.
 
 7. **NVS is the place for data that must survive a redeploy.**
+   
    - *Now:* the MPY basics page warns that files may be deleted on the next load, and
      suggests saving data to an external service.
    - *Found:* `esp32.NVS` works from MPY and survives redeploys. The official Discord
@@ -461,6 +468,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      keys up to 15 characters, `commit()`) and what clears it.
 
 8. **The clock is UTC, with no time zone, and starts unsynced.**
+   
    - *Now:* the MPY basics page shows `time.ticks_ms()` but says nothing about wall time.
    - *Found:* `time.localtime()` equals `time.gmtime()`, with the Unix epoch. Right after
      power-on, until the clock syncs over Wi-Fi, the year can be unset. Apps that show
@@ -470,6 +478,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      `talSetLocalTimeSyncEnabled` RPC).
 
 9. **`NUM_COLORS` and the default palette.**
+   
    - *Now:* the graphics page says palette indices 0-254 are valid. The runtime page lists
      `NUM_COLORS = 16`.
    - *Found (micropyxel 1.0.0, 2026-12-02):* indices 0-254 all work, with exact 24-bit
@@ -478,12 +487,14 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      image quantising also uses.
 
 10. **BDF glyphs with no pixels get zero width.**
+    
     - *Now:* the fonts page shows `pyxel.Font` loading BDF.
     - *Found (2026-12-09):* a glyph with no pixels gets zero advance, whatever its
       `DWIDTH`. In fonts whose space is blank, "A B" draws as "AB".
     - *Suggest:* fix it to honour `DWIDTH`, or document it as a known limitation.
 
 11. **The touch area has no position.**
+    
     - *Now:* the Touch page describes click, double click and `is_pressed()`, and calls it
       a touch area.
     - *Found (2026-12-08):* it's a single on/off pad. Every press from 57 to 829 ms came out
@@ -493,6 +504,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
       press is taken by the firmware. Developers coming from phones expect swipes.
 
 12. **`temp` trip thresholds have three surprises.**
+    
     - *Now:* the Water Temperature page describes `add_trip()` and the callbacks.
     - *Found (2026-12-08):*
       - Callbacks fire only from `temp.check()`, which the app's loop must call; `read()`
@@ -502,6 +514,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
     - *Suggest:* say all three on the page, and consider a hysteresis option.
 
 13. **The speaker's range, the note names and the default volume.**
+    
     - *Now:* the sound and audio pages describe the APIs but not the speaker.
     - *Found:*
       - *Frequency response (fw 0143, 2026-12-26).* Pure tones from 100 Hz to 12.5 kHz,
@@ -520,6 +533,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
       that disappear.
 
 14. **The changelog's version for the `temp` fix and auto-start.**
+    
     - *Now:* the changelog lists both under firmware 01.01.0143.
     - *Found:* the Discord announcement on 2026-12-21 gave 01.01.0142 for both, and OTA
       offered 0143 the next day.
@@ -527,6 +541,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
       separate release.
 
 15. **Sleep, OTA, Wi-Fi and factory reset, from the Discord answers.**
+    
     - *Now:* these official answers (2026-12-21/22) exist only on Discord.
     - *Found there:*
       - Screen-off sleep pauses the MicroPython VM, its timers and its clock; Wi-Fi stops
@@ -538,6 +553,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
     - *Suggest:* a device-behaviour page, so app developers can plan for sleep and resets.
 
 16. **How much the playback queue holds, and the default input gain.**
+    
     - *Now:* the playback page describes `open_stream()` and `write()`, and the
       controller page calls `input_gain` a multiplier, but neither gives sizes or defaults.
     - *Found (fw 0143, 2026-12-27):* writing 48 kHz PCM in 20 ms chunks about 160 ms

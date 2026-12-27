@@ -15,9 +15,10 @@ what the official docs don't say yet:
 - **Gotchas**: loops that don't sleep kill the app, files vanish on redeploy (use NVS),
   Studio debug runs are never installs (so auto-start can't work from one), and more.
 - **Community tools**: [mugsim](https://github.com/kimslawson/mugsim) (desktop simulator, with sound),
-  [mugreel](https://github.com/kimslawson/mugreel) (demo GIFs and movies), mugui (input,
-  settings, dialogs), mug fonts and mugtext, the icon editor and the Mug Launcher, plus
-  the app patterns they share.
+  [mugreel](https://github.com/kimslawson/mugreel) (demo GIFs and movies),
+  [mugui](https://github.com/kimslawson/mugui) (input, settings, dialogs, and the mug fonts
+  with mugtext, Mug Sans among them), the icon editor and the Mug Launcher, plus the app
+  patterns they share.
 
 It's meant to sit beside the official **`pixelmug-studio`** skill, not replace it:
 

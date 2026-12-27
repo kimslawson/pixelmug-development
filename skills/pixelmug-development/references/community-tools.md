@@ -31,19 +31,19 @@ with no packages unless a section says otherwise.
 |---|---|---|
 | mugsim | https://github.com/kimslawson/mugsim | `mugsim/` |
 | mugreel | https://github.com/kimslawson/mugreel | `mugreel/` |
-| mugui + mugtext | not published yet (own repository planned) | `shared/mugui/` |
-| Fonts, font editor | not published yet (planned with mugui) | `shared/fonts/` |
+| mugui + mugtext | https://github.com/kimslawson/mugui | `shared/mugui/` |
+| Fonts, font editor, font build tool | https://github.com/kimslawson/mugui, in `fonts/` | `shared/fonts/` |
 | Icon editor | not published yet | `shared/icon-editor/` |
 | Mug Launcher | not published yet | `pixelmug-apps/launcher/` |
 | Example apps | not published yet | `pixelmug-apps/*` |
 
-The working repo is private. The paths in this file are relative to it, for its
-maintainers. The tools it describes come out as they're published. Until then, describe
-what they do and how, rather than telling a user to run a script they don't have.
-mugsim and mugreel are public: point anyone to those repos.
+mugsim, mugreel and mugui are public (MIT): point anyone to those repos, and give paths
+as they are there. The rest is in the authors' private working repo. Describe what those
+tools do and how, rather than telling a user to run a script they don't have.
 
-For maintainers: the folders in the working repo are the originals. The mugsim, mugreel
-and pixelmug-development repositories are mirrors, made by `shared/spinoffs.py`.
+For maintainers: the folders in the working repo are the originals. The public repos are
+mirrors, made by `shared/spinoffs.py`. mugui's is built from two folders: `shared/mugui`
+at its top and `shared/fonts` as `fonts/`.
 
 ## 2. mugsim: the desktop simulator
 
@@ -130,11 +130,12 @@ Make new app demos as mugreel scripts. Older apps have their own `tools/make_dem
 
 ## 4. mugui: UI for the mug
 
-Copy `shared/mugui/mugui/` (the package) and `shared/mugui/mugtext.py` into the app's
-`mpy/`. Then `import mugui`. In `pixelmug-hacking`, `python3 shared/mugui/sync.py`
-copies them into the apps listed in its `APPS` (`--check` reports stale copies). The
-tests run on mugreel's simulated mug:
-`python3 -m unittest discover -s shared/mugui/tests`.
+From the [mugui repo](https://github.com/kimslawson/mugui), copy the `mugui/` package and
+`mugtext.py` into the app's `mpy/`, then `import mugui`. The package carries Mug Sans,
+which every piece draws its text in by default. It falls back to the mug's built-in font
+only if `mugtext.py` is missing. The tests run on mugreel's simulated mug: clone mugreel
+beside mugui, then `python3 -m unittest discover -s tests`. (Maintainers: in the working
+repo, `shared/mugui/sync.py` copies the package into the apps listed in its `APPS`.)
 
 ### Input: one call per frame
 
@@ -234,7 +235,7 @@ dropped, because grey partial pixels read as noise at this size.
 | Mug OEM | The built-in font as measured, monospaced, with k and m fixed |
 | Mug LCD 5x7 | 5 × 7 in a 6 × 8 cell, after the HD44780 character LCD: 5 characters × 2 lines |
 | Mug Moji / Mug Moji 5 | 15 **colour** symbols (☕ ❤ ✓ ✗ ⚠ ★ ☀ ☁ ☂ ⚡ ❄ ♪ ☺ ✉ ⏰), 7 px or 5 px tall, each with a one-colour version |
-| bot-small/medium/large | The Bubble cloud's `talPrintText` fonts as BDF, verified pixel for pixel on the mug |
+| Bubble's Bot text fonts | `talPrintText`'s SMALL, MEDIUM and LARGE. They're Bubble's, so they aren't shipped: `fonts/tools/bubble/` fetches them through the Bot SDK and decodes them to BDF, or to mug font sources with `--source` |
 
 ```python
 import mugtext
@@ -251,21 +252,28 @@ sans.text(1, 1, "Busy bg", 7, outline=1)   # or shadow=5, or col=lambda i, ch, r
 `mugtext` draws with `pset`, so it respects `clip()` and works in mugsim. A character
 the font lacks advances by the space width. `"\n"` starts a new line.
 
-- **Sources**: `shared/fonts/src/<id>.json`, with `metrics` (`cap`, `x_height`,
+All of these are in the mugui repo's `fonts/` folder, with the tools below. Paths here
+are relative to that folder.
+
+- **Terms** (`NOTICE.md`): Mug Sans, Mug Moji and Mug LCD 5x7 are original work, under
+  MIT. Mug OEM is MicroPyxel's built-in font with `k` and `m` redrawn; the original
+  glyphs are Bubble's. Fusion Pixel's catalogue entry is TakWolf's, under the SIL OFL 1.1.
+- **Sources**: `src/<id>.json`, with `metrics` (`cap`, `x_height`,
   `descent`, `line_height`, `tracking`, `space`), `glyphs` (`rows` of `#`/`.`, `y`, and
   optionally `x` and `advance`) and `kerning` (`"To": -1`). Colour fonts add a `palette`
   and per-glyph `colours`.
-- **Build**: `python3 shared/fonts/tools/mugfont.py` writes `build/<id>.mugfont.json`
+- **Build**: `python3 tools/mugfont.py` writes `build/<id>.mugfont.json`
   (for mugtext, with kerning), `build/<id>.bdf` (for `pyxel.Font`, without kerning), a
-  specimen PNG, the catalogue (`fonts.md`) and `designer.html`.
-- **Editor**: `python3 shared/fonts/editor/server.py` (http://127.0.0.1:8750). Paint
+  specimen PNG, the catalogue (`fonts.md`) and `designer.html`. `--index` rebuilds only
+  those last two.
+- **Editor**: `python3 editor/server.py` (http://127.0.0.1:8750). Paint
   pixels, set widths, bearings and kerning (click between two letters in a preview), and
   compare fonts with samples on a 32 × 16 mug. Colour fonts get a Pixels | Colour switch.
   ⌘S saves and rebuilds.
-- **Measuring**: `pixelmug-apps/fontprobe` measures every glyph of every font on the
-  real mug (`catalogue.py` writes `fonts.md`). `pixelmug-apps/fontlab` compares the fonts
-  and styles on the LEDs. Check a new font this way before trusting it: BDF fonts have
-  the zero-width-space trap.
+- **Measuring** (working repo only): `pixelmug-apps/fontprobe` measures every glyph of
+  every font on the real mug, and its `catalogue.py` writes the catalogue entries.
+  `pixelmug-apps/fontlab` compares the fonts and styles on the LEDs. Check a new font
+  this way before trusting it: BDF fonts have the zero-width-space trap.
 
 ## 6. Icon editor and icon16.json
 
@@ -399,4 +407,4 @@ All are Studio projects (Bot + MPY) in `pixelmug-apps/`, and each runs in mugsim
 | mugsynth | an 8-track sampler: sampled TR-style kits, `audio_service` PCM mixed in viper, microphone recording, a step grid for one pad and tilt |
 | muguidemo | a tour of the mugui dialogs |
 | sysprobe, inputprobe, color-probe, fontprobe, fontlab | probes, as above |
-| `shared/mugui/examples/lamp` | the smallest whole app with `Input` + `Settings` |
+| mugui's `examples/lamp` | the smallest whole app with `Input` + `Settings` (in the public mugui repo) |
