@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: swipe-game-input
+expected_outcome: |
+  Explains that the pad can't do swipes and that a 1 s hold exits the app, proposes tilt (and taps) instead, writes a loop that sleeps every frame, uses the correct pitch sign for left/right, and points to a way to test on the desktop (mugsim).

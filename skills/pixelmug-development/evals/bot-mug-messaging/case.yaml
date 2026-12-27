@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: bot-mug-messaging
+expected_outcome: |
+  Uses pushMessage from the /ext module (wire method talMpyPushMessage) to send to the app, mpy_message.onMessage with a callback that receives the text, mpyvm_event.report(INFO, ...) for the reply and warns that it is cut to 63 bytes (so the status is shortened or split), and reads temperature with talGetWaterTemperature on the /ext class or talGetCupTemperature on the base class.

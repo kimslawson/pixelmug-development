@@ -1,0 +1,4 @@
+# skill-creator eval runs: local only
+skills/*-workspace/
+.DS_Store
+__pycache__/

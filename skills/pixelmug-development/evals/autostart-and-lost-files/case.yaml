@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: autostart-and-lost-files
+expected_outcome: |
+  Explains that Studio debug runs use the MPS id local-debug and are uploaded over WebREPL rather than installed, so auto-start points at an app that isn't installed and needs a real installed MPS (cloud deployment, MPS record); explains that Studio wipes app files on each upload and recommends esp32.NVS (or mugui.Settings) for the high score, noting NVS is cleared by a factory reset/unbinding.

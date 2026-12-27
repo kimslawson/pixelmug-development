@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "pixelmug-development",
+  "description": "The pixelmug-development skill: community knowledge for PixelMug S1 development.",
+  "owner": { "name": "kimslawson", "url": "https://github.com/kimslawson" },
+  "plugins": [
+    {
+      "name": "pixelmug-development",
+      "description": "Measured PixelMug S1 behaviour, SDK gotchas and community tools for device-side MicroPython. Use beside the official pixelmug-studio skill.",
+      "source": "./",
+      "category": "development"
+    }
+  ]
+}

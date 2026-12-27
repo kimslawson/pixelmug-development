@@ -1,0 +1,377 @@
+# PixelMug community tools
+
+Half 2 of the `pixelmug-development` skill: a community layer of tools and libraries
+built on the official platform, developed together in the authors' working repository
+(`pixelmug-hacking`). They're unofficial, and the PixelMug team doesn't support them.
+
+They sit on top of the official base: the PixelMug docs for the APIs, and the official
+`pixelmug-studio` skill for creating and running Studio projects. For the measured facts
+behind these tools' design choices, see `official-and-measured.md`.
+
+Everything here runs in MicroPython on the mug, or in plain Python 3.9+ on a desktop,
+with no packages unless a section says otherwise.
+
+## Contents
+
+1. [Where to get them](#1-where-to-get-them)
+2. [mugsim: the desktop simulator](#2-mugsim-the-desktop-simulator)
+3. [mugreel: demo GIFs and movies](#3-mugreel-demo-gifs-and-movies)
+4. [mugui: UI for the mug](#4-mugui-ui-for-the-mug)
+5. [Fonts and mugtext](#5-fonts-and-mugtext)
+6. [Icon editor and icon16.json](#6-icon-editor-and-icon16json)
+7. [Mug Launcher](#7-mug-launcher)
+8. [App patterns](#8-app-patterns)
+9. [Example apps](#9-example-apps)
+
+---
+
+## 1. Where to get them
+
+| Tool | Public home | Path in the working repo |
+|---|---|---|
+| mugsim | https://github.com/kimslawson/mugsim | `mugsim/` |
+| mugreel | https://github.com/kimslawson/mugreel | `mugreel/` |
+| mugui + mugtext | not published yet (own repository planned) | `shared/mugui/` |
+| Fonts, font editor | not published yet (planned with mugui) | `shared/fonts/` |
+| Icon editor | not published yet | `shared/icon-editor/` |
+| Mug Launcher | not published yet | `pixelmug-apps/launcher/` |
+| Example apps | not published yet | `pixelmug-apps/*` |
+
+The working repo is private. The paths in this file are relative to it, for its
+maintainers. The tools it describes come out as they're published. Until then, describe
+what they do and how, rather than telling a user to run a script they don't have.
+mugsim and mugreel are public: point anyone to those repos.
+
+For maintainers: the folders in the working repo are the originals. The mugsim, mugreel
+and pixelmug-development repositories are mirrors, made by `shared/spinoffs.py`.
+
+## 2. mugsim: the desktop simulator
+
+It runs a Studio project's **unmodified** `mpy/__main__.py` in desktop Python, with
+stand-in firmware modules, and shows the mug in a browser.
+
+```sh
+python3 sim.py path/to/project     # the folder that holds mpy/; then http://localhost:8732
+```
+
+Options: `--port`, `--speed 60` (a faster virtual clock), `--start 2026-12-21T16:00Z`,
+`--no-watch`, `--palette 16` and `--rgb565` (to try stricter firmware). `pip install .`
+adds a `mugsim` command.
+
+- **Display**: the live 32 × 16 frame.
+- **Touch pad**: click or hold it, or press the space bar. It uses the firmware's
+  timing: 50 ms minimum, `click` 250 ms after the release, `double`, and a 1 s hold
+  that exits.
+- **Tilt**: drag the pad (up to 30°) or use the arrow keys (25°). **Shake** with S.
+- **Clock**: ×10 to ×3600, with **Set** and **Now**. Ticks, sleeps, `run()` pacing and
+  `gmtime` all follow it.
+- **Messages**: a box that sends text the way a Bot's `pushMessage` would, to
+  `mpy_message.onMessage`. `mpyvm_event.report` INFO reports show in the log in green,
+  cut to 63 bytes as on the mug.
+- **NVS** (`esp32.NVS`) survives restarts while mugsim runs. **Power off/on** keeps it.
+  **Factory reset** clears it.
+- **Redeploy on save**: any change under `mpy/` restarts the app.
+- Local pages can POST to `/message` and GET `/state`, so a WebApp in development can
+  stand in for the Bot.
+
+Simulated: `micropyxel` (drawing, palette, `text` in the built-in font only, `run`,
+events), `mpy_button`, `time`, `requests`/`urequests` (real network, HTTP/1.1),
+`g_sensor` (euler, attitude, accel from the controls, with no events), `esp32.NVS`,
+`micropython`, `mpy_message`, `mpyvm_event`, `gc`, `sys`. Not simulated: images,
+tilemaps, sound, BDF fonts, Audio Service, PixelDust, BLE, sockets. Those raise
+`NotImplementedError` with the call's name.
+
+What it can't tell you: speed (the mug is about 200 × slower), memory, MicroPython
+differences (CPython doubles, not float32), and the Bot or WebApp side. Each run uses a
+fresh copy of `mpy/`, and no `__pycache__` lands in your project.
+
+## 3. mugreel: demo GIFs and movies
+
+It films an unmodified app on mugsim's mug from a short script. No mug is needed.
+
+```sh
+python3 -m mugreel path/to/project -o demo.gif --caption "Hello, mug"   # 8 s of the start
+```
+
+```python
+from mugreel import Reel
+mug = Reel("path/to/project", start="2026-12-21T16:00Z", seed=3)
+mug.web("https://ipapi.co/", json={...})       # canned answers; everything else is offline
+mug.nvs("my-app", level=4)                     # what the mug remembers
+mug.caption("Tilt: the marble rolls"); mug.tilt(right=15, seconds=1)
+mug.caption("Tap: another colour");    mug.tap(); mug.wait(1.5)
+mug.message('{"ask": {"text": "Coffee?"}}')    # a pushMessage
+mug.events                                     # what the app reported (mpyVmEvent)
+mug.save("demo.gif")                           # or .mp4, with sound (needs ffmpeg)
+```
+
+The calls are `wait`, `tap(n)`, `hold`, `tilt(left=/right=/away=/toward=, seconds=)`,
+`level`, `shake`, `message`, `caption`, `skip` and `save`. To play a game,
+`mug.find("name")` reads a variable inside the running app and `mug.pixel(x, y)` reads an
+LED, so a script can react, for example by steering the bat towards the ball. Only these
+calls move time, so a reel comes out the same every time.
+
+Since mugreel never goes online, no real location or account ends up in a GIF. Use
+`web()` for any lookups. To keep a GIF small, tilt less, or use `led=10` or `fps=20`.
+mugreel doesn't support `asyncio`, threads or the gyro, and it can't show the app's
+computing time.
+
+Make new app demos as mugreel scripts. Older apps have their own `tools/make_demo.py`.
+
+## 4. mugui: UI for the mug
+
+Copy `shared/mugui/mugui/` (the package) and `shared/mugui/mugtext.py` into the app's
+`mpy/`. Then `import mugui`. In `pixelmug-hacking`, `python3 shared/mugui/sync.py`
+copies them into the apps listed in its `APPS` (`--check` reports stale copies). The
+tests run on mugreel's simulated mug:
+`python3 -m unittest discover -s shared/mugui/tests`.
+
+### Input: one call per frame
+
+```python
+inp = mugui.Input()            # starts g_sensor if there is one
+while True:
+    dt = inp.frame()           # paces the frame (frame_ms=40), reads everything, returns seconds
+    for e in inp.events:       # "tap" "double" "triple"(triple=True) "left" "right" "away" "toward" "shake"
+        ...
+    inp.pitch, inp.roll        # degrees; + = rim tipped left / away
+    inp.downhill               # (x, y) in g: where a ball would roll (x + right, y + down)
+    inp.accel, inp.pressed, inp.held_s
+```
+
+Tilt steps fire past `tilt_deg` (12°) and repeat while held (`repeat_first_s`,
+`repeat_s`). A tilt counts as let go below 60 % of `tilt_deg`. A shake is
+`shake_jolts` (4) swings past `shake_g` (0.8 g) within 1 s. `invert_x` and `invert_y`
+flip `downhill`. **Use `mugui.Input` for all input in an app the launcher may run:**
+the launcher stops apps through its `between_frames` hook.
+
+### Settings: kept in NVS
+
+```python
+s = mugui.Settings("labyrinth", fiendish=False, speed=3)   # namespace and keys ≤ 15 chars
+s["speed"] = 4                                             # saved at once
+menu = mugui.SettingsMenu(s, [mugui.Action("New maze", "new"),
+                              mugui.Toggle("Mode", "fiendish", "Classic", "Fiendish"),
+                              mugui.Choice("Speed", "speed", (1, 2, 3, 4, 5))], title="Labyrinth")
+result = menu.run(inp)         # "done" or an Action's result; menu.changed lists the keys
+```
+
+The values are bools, ints, floats or short strings. They survive redeploys (files
+don't) but not a factory reset. On a desktop they go to `settings-<ns>.json`. The menu's
+title shows the focused setting's value (not "Label: value", which got cut off).
+
+### Dialogs and their style rules
+
+```python
+choice = mugui.ask("Erase?", ("No", "Yes"), icon="warning", accent=0xFF3B5C, inp=inp)
+d = mugui.Dialog("Erase?", ("No", "Yes")); d.update(dt, inp.pitch); d.draw(); d.tap()  # by hand
+```
+
+Keep to the house style, so every mug app feels the same:
+
+- A black background, white content, and **one accent colour** (per app or dialog) for
+  the focused button only.
+- Buttons are **filled**, with the label knocked out in black and 1-px rounded corners.
+  They fill the bottom row (rows 9-15). They're right-aligned if they fit; otherwise
+  the row pans so the focused button and a peek of the next stay in view. Labels show
+  in full up to 7 characters. `disabled=(i,)` greys a button and the focus skips it.
+- **Icons are 7 × 7 and one colour**: `warning`, `info`, `question`, `error`, `ok`,
+  `mug`, `heart`, your own as 7 strings of `#`/`.`, or `None` for a full-width title. Keep
+  them monochrome.
+- **Titles**: 6 characters fit beside an icon (8 without). Longer ones scroll as a
+  **marquee**: pinned 3 s, a smooth scroll at 10 px/s, pinned 3 s at the end, then back.
+  The window starts 1 px left of the text, so a sliver of the scrolling letter shows.
+- **Input**: tilt left/right past 10° moves the focus (holding repeats every 0.45 s).
+  A tap chooses.
+- The dialog uses **palette slots 251-254** (`palette_base`). Avoid them, or move them.
+- The text is **Mug Sans** unless `font=mugui.BUILTIN` (the 4 × 6 font) or another
+  `mugtext.Font` is given.
+
+### Date (and time) picker
+
+`mugui.DatePicker(today, shown=..., order="MDY"|"DMY"|"YMD", time=False, years=(1900, 2100))`.
+Its fields open sliding lists. OK stays grey until the value differs from `shown`. Then
+come Today (or Now) and Cancel. `tap()` returns `None` while open, then `("ok", tuple)`
+or `("cancel", None)`. A day the new month lacks becomes its last day.
+
+### Remote: questions and messages from a Bot or phone
+
+```python
+remote = mugui.Remote.install()     # once; registers mpy_message.onMessage
+remote.on("holler", fn)             # fn(value) for {"holler": value}
+remote.report({"x": 1})             # up as an mpyVmEvent; ≤ 63 bytes of JSON or it's refused
+```
+
+`{"ask": {"id": "a7", "text": "Coffee?", "buttons": ["No", "Yes"], "icon": "question",
+"accent": "FFB000", "default": 1}}` (only `text` is needed, with up to 8 buttons) shows a
+dialog over whatever is running. The app pauses underneath and gets its screen and
+palette back afterwards. `{"cancel": "a7"}` takes it down. A plain `/ask Coffee? | No |
+Yes` works too. The answer goes up as `{"id":"a7","b":1,"t":"Yes"}` (`"b":-1` if it was
+taken down). Ids are cut to 24 characters, and the label is dropped if the answer
+wouldn't fit in 63 bytes. **[Verified on the mug 2026-12-23, fw 0143]**: the dialog
+appeared over a running app, and the answer reached the Bot and was posted back in the
+chat.
+
+## 5. Fonts and mugtext
+
+The built-in font is a 4 px monospace. On a 32 px screen, "i . , :" waste room, so
+these fonts are **proportional and kerned**. No antialiasing: it was tried and
+dropped, because grey partial pixels read as noise at this size.
+
+| Font | What it is |
+|---|---|
+| **Mug Sans** | Proportional: 5 px capitals, 4 px x-height, 1 px descenders, 1 px tracking. i l . , : ! ' are 1 px, M W m w 5 px, digits 3 px (they line up). ASCII plus • and arrows ← ↑ → ↓. mugui's default |
+| Mug OEM | The built-in font as measured, monospaced, with k and m fixed |
+| Mug LCD 5x7 | 5 × 7 in a 6 × 8 cell, after the HD44780 character LCD: 5 characters × 2 lines |
+| Mug Moji / Mug Moji 5 | 15 **colour** symbols (☕ ❤ ✓ ✗ ⚠ ★ ☀ ☁ ☂ ⚡ ❄ ♪ ☺ ✉ ⏰), 7 px or 5 px tall, each with a one-colour version |
+| bot-small/medium/large | The Bubble cloud's `talPrintText` fonts as BDF, verified pixel for pixel on the mug |
+
+```python
+import mugtext
+moji = mugtext.Font("fonts/mug-moji.mugfont.json")                 # palette slots 224-234
+sans = mugtext.Font("fonts/mug-sans.mugfont.json", fallback=moji)
+sans.text(1, 1, "\u2615 120 mg", 7)        # y = top of the capitals; colour symbol inline
+sans.width("Hello, mug!")                  # 35
+rain = mugtext.palette(mugtext.RAINBOW, 200)
+sans.text(1, 1, "Rainbow", rain)                                   # per character
+sans.text(1, 1, "Sunset", 7, rows=mugtext.gradient(0xFFE14A, 0xFF4D4D, 210, 6))
+sans.text(1, 1, "Busy bg", 7, outline=1)   # or shadow=5, or col=lambda i, ch, row: ...
+```
+
+`mugtext` draws with `pset`, so it respects `clip()` and works in mugsim. A character
+the font lacks advances by the space width. `"\n"` starts a new line.
+
+- **Sources**: `shared/fonts/src/<id>.json`, with `metrics` (`cap`, `x_height`,
+  `descent`, `line_height`, `tracking`, `space`), `glyphs` (`rows` of `#`/`.`, `y`, and
+  optionally `x` and `advance`) and `kerning` (`"To": -1`). Colour fonts add a `palette`
+  and per-glyph `colours`.
+- **Build**: `python3 shared/fonts/tools/mugfont.py` writes `build/<id>.mugfont.json`
+  (for mugtext, with kerning), `build/<id>.bdf` (for `pyxel.Font`, without kerning), a
+  specimen PNG, the catalogue (`fonts.md`) and `designer.html`.
+- **Editor**: `python3 shared/fonts/editor/server.py` (http://127.0.0.1:8750). Paint
+  pixels, set widths, bearings and kerning (click between two letters in a preview), and
+  compare fonts with samples on a 32 × 16 mug. Colour fonts get a Pixels | Colour switch.
+  ⌘S saves and rebuilds.
+- **Measuring**: `pixelmug-apps/fontprobe` measures every glyph of every font on the
+  real mug (`catalogue.py` writes `fonts.md`). `pixelmug-apps/fontlab` compares the fonts
+  and styles on the LEDs. Check a new font this way before trusting it: BDF fonts have
+  the zero-width-space trap.
+
+## 6. Icon editor and icon16.json
+
+Apps carry a 16 × 16 icon for the launcher's icon view: `icon16.json`, beside `mpy/`.
+
+```json
+{"pal": ["D8202A", "A8ACB0"], "rows": ["................", ".00000000000000.", "…16 rows"]}
+```
+
+Each character is an index into `pal` (`0-9a-zA-Z`), and `.` is off. Flags' art uses the
+same format. Draw icons with `python3 -B shared/icon-editor/server.py [folder | app |
+apps.txt]` (http://127.0.0.1:8751). It has Paint, Select and Pick, cut and paste between
+icons, and a preview between the icon's neighbours as on the mug. Each save keeps the
+old icon in `history/`.
+
+## 7. Mug Launcher
+
+The mug holds one installed app. The launcher bundles several apps into one install
+and switches between them from the Bot, with no reinstall.
+
+- **Bundle**: list the app folders in `apps.txt`, then run
+  `python3 -B pixelmug-apps/launcher/tools/bundle.py` (or `--list my.txt`, or pass
+  names). Each app is copied to `mpy/apps/<name>/` (generated, not in git) with its
+  icon. They share one copy of mugui and mugtext, and the launcher's `mps.json` merges
+  their dependencies. Run it again after changing an app.
+- **Apps must read input through `mugui.Input`** (the bundler warns if one doesn't).
+  Each runs in its own folder as its working directory. Its modules are dropped when it
+  stops, so two apps' `config.py` files don't collide.
+- **Protocol**: the Bot sends `pushMessage` JSON: `{"run": "<name>"}` and
+  `{"home": true}`, and mugui's `{"ask": ...}` / `{"cancel": ...}`. The launcher hears it
+  through `mpy_message.onMessage` and stops the app between two frames (`Input.between_frames`),
+  so the app's own clean-up runs. A `/run` waits while a question is up.
+- **Bot commands**: `/run <name>` (names match loosely: `/run moon`), `/apps`,
+  `/home`, `/ask Text | A | B`, `/autostart on|off` (`talEnableMPSAutoStart` with
+  `version: ""`, fw 01.01.0142+), `/bindPixelMug`, `/installMPY`. The last app is kept in
+  NVS (`launcher`/`app`).
+- **On the mug**: the icon view (tilt to slide, tap to run) and, on a double tap, a
+  text view with a sliding list. Holding 1 s still exits to the mug's home screen.
+- **[Verified on the mug 2026-12-23, fw 0143, Studio debug run]**: `/run`, `/home` and
+  taps switch apps cleanly. pyxel restarts fine app after app, and free heap stayed at
+  about 4.3 MB after four big apps.
+- **Command links (Siri and Shortcuts)**: with `LAUNCHER_HTTP_PORT` and a secret
+  `LAUNCHER_LINK_TOKEN` (16+ characters) set as Studio runtime variables, the Bot also
+  serves `/run?app=`, `/home`, `/ask?text=&buttons=A|B&wait=50`, `/answer?id=`, `/apps`
+  and `/battery`. Each needs `token=`, and `format=text` returns a spoken sentence. An
+  iPhone Shortcut is just **Get Contents of URL → Speak Text**. Use the computer's LAN
+  IP address, not its `.local` name: the name can resolve to a link-local interface,
+  and the phone times out. Siri gives up after about 10 s, so a waited-for answer also
+  goes to the chat and to `/answer`. The links work on the home network, or remotely
+  over a private VPN such as Tailscale. Never put the token in a public repo.
+- **Battery log**: the Bot reads `talGetBatteryLevel` every 10 min, debounces
+  `CurChargingState` (10 s), and writes `bot/data/battery.jsonl`. See half 1 for why the
+  readings need care.
+
+## 8. App patterns
+
+Patterns the example apps share. Copy them rather than reinventing them.
+
+**`config.py` for developer settings.** Each app has a commented `config.py` in `mpy/`
+(edit it, then redeploy). Use `mugui.Settings` for settings the user changes on the mug.
+If the app will be listed in the Agents store, settings belong in a WebApp or Bot
+commands.
+
+**Location and time zone from the IP address** (`daylight-globe/mpy/location.py`,
+`moon-calendar/mpy/place.py`, `caffiend/mpy/tzoffset.py`):
+
+- The mug's clock is UTC with no time zone, so look the offset up: `https://ipapi.co/utc_offset/`
+  returns `"-0500"`, which follows daylight saving. Check it again daily.
+- For the location, try `https://ipinfo.io/json` (`"loc": "lat,lon"`) and then
+  `https://ipapi.co/json/` (`latitude`, `longitude`, `utc_offset`, `country_code`). Both
+  send a Content-Length, which the firmware's HTTP/1.0 client needs.
+- Validate the ranges, and **keep the answer in a cache file** (`location.json`) for the
+  next start. Fall back to the `config.py` values.
+- **Privacy**: the location is city-level from the public IP address. Never print
+  coordinates to the log. Ship a placeholder in `config.py` (Greenwich:
+  `51.4779, -0.0015`, offset 0), never your own.
+- Look things up only once the clock has synced (year ≥ 2024), and only between frames,
+  never mid-animation. The country code also gives the date order (MDY/DMY/YMD) and a
+  12- or 24-hour clock.
+
+**Network calls**: `import requests` inside the function, so the app still runs without
+it. Set `timeout=8`, check `status_code`, and close in `finally`. Catch everything and
+keep going offline.
+
+**Sound** (`bricka-breaka/mpy/sfx.py`, `caffiend/mpy/cheers.py`): an Sfx class that
+does `audio_service.audio.init(enable_input=False, enable_output=True,
+with_opus_encoder=False, with_opus_decoder=False)` and `configure(output_volume=…)`.
+After `pyxel.init(start_audio=True)` it defines `pyxel.sounds(i).set(notes, tones,
+volumes, effects, speed)` and sets each channel's gain to share/tone-gain, so the layers
+peak together just under 1.0. It wraps everything in `try` and goes silent if audio is
+missing (mugsim has no sound). Keep the notes above about 800 Hz: Pyxel `a3` (880 Hz) and up.
+
+**Frame loop**: one `inp.frame()` per loop (it sleeps), or `pyxel.run`. Never a loop
+that doesn't yield. Cache the expensive drawing (shading, maps), and log the fps and
+`gc.mem_free()` now and then, not every frame.
+
+**Probes**: when a fact is in doubt, measure it on the mug with a small probe app and
+write down the date and firmware. `sysprobe` reports the chip, memory, flash, modules and
+speed. `inputprobe` logs touch and motion. `color-probe` tests palette limits and
+precision. `fontprobe` measures fonts.
+
+## 9. Example apps
+
+All are Studio projects (Bot + MPY) in `pixelmug-apps/`, and each runs in mugsim:
+
+| App | Shows how to |
+|---|---|
+| labyrinth | mugui `Input` (downhill tilt), `Settings` + `SettingsMenu`. The cleanest small example |
+| sketchy | tilt drawing, shake to erase, an Erase? dialog |
+| bricka-breaka | a tilt game, Sfx with music and loops, power-ups |
+| flags | 197 flags as palette art, tilt to browse, a flag pixel editor |
+| daylight-globe | a shaded 3D globe at ~5 fps, IP location, DatePicker with time |
+| moon-calendar | astronomy, IP place and date order, DatePicker, dim-level tuning |
+| caffiend | a caffeine model, time zone lookup, a drink picker with sound |
+| dialogue (Holler) | mugui `Remote`: questions between mugs through a Bot, a WebApp and links |
+| launcher | bundling apps, pushMessage protocol, auto-start, command links, battery log |
+| muguidemo | a tour of the mugui dialogs |
+| sysprobe, inputprobe, color-probe, fontprobe, fontlab | probes, as above |
+| `shared/mugui/examples/lamp` | the smallest whole app with `Input` + `Settings` |
