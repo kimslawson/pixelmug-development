@@ -34,6 +34,7 @@ with no packages unless a section says otherwise.
 | mugui + mugtext | https://github.com/kimslawson/mugui | `shared/mugui/` |
 | Fonts, font editor, font build tool | https://github.com/kimslawson/mugui, in `fonts/` | `shared/fonts/` |
 | Icon editor | not published yet | `shared/icon-editor/` |
+| mps-install (install an app for keeps, no server) | https://github.com/kimslawson/pixelmug-development, `tools/mps-install.mjs` and `INSTALLING.md` | `pixelmug-development/tools/` |
 | Mug Launcher | not published yet | `pixelmug-apps/launcher/` |
 | Example apps | not published yet | `pixelmug-apps/*` |
 
@@ -345,8 +346,14 @@ and switches between them from the Bot, with no reinstall.
   so the app's own clean-up runs. A `/run` waits while a question is up.
 - **Bot commands**: `/run <name>` (names match loosely: `/run moon`), `/apps`,
   `/home`, `/ask Text | A | B`, `/autostart on|off` (`talEnableMPSAutoStart` with
-  `version: ""`, fw 01.01.0142+), `/bindPixelMug`, `/installMPY`. The last app is kept in
+  `version: ""`, fw 01.01.0142+; it only takes effect for an installed launcher, deployed
+  under an MPS id from `/newMPS`, and then survives power cycles), `/bindPixelMug`,
+  `/installMPY`. The last app is kept in
   NVS (`launcher`/`app`).
+- **Installed for keeps** **[On the mug 2026-12-30]** with the on-ramp (`INSTALLING.md`):
+  bundle, raise the version, install; then the Bot runs in Studio with auto-run off and
+  `LAUNCHER_MPS_ID` set to the MPS id, so `/autostart` points at the installed launcher.
+  `/run`, links, questions and Mugtalk's relay work with it.
 - **On the mug**: the icon view (tilt to slide, tap to run) and, on a double tap, a
   text view with a sliding list. Holding 1 s still exits to the mug's home screen.
 - **Spin to go home**: in any app, turning the mug a full circle on the table within 3 s

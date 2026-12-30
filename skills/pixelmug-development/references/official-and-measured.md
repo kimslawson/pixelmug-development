@@ -87,7 +87,8 @@ documented (as of 2026-12-21). **→ docs**
   registers the handler, and **the firmware calls it with one argument: the Bot's
   `pushMessage` text, as a str**. The log showed `'{"run":"flags"}'` arriving, and the
   Mug Launcher logged "onMessage got 1 argument(s): str". A bound method passed straight
-  in works. Undocumented upstream. **→ docs**
+  in works. **[Official answer, Discord 2026-12-30]** The team confirms it: the current implementation passes
+  exactly one argument, a `str` holding the pushed text. Not in the docs yet. **→ docs**
 - Keep the callback tiny: queue the message and act on it in your loop, between frames.
   Taking the last argument and decoding bytes, as below, costs nothing and also covers a
   firmware that passes something else.
@@ -132,7 +133,13 @@ mpy_message.onMessage(on_message)
   - It **reads low on the charger**: 70 % off the base read 30 % the moment it went back
     on, then rose about one step every 30 min on the supplied USB-C-to-A cable.
   - Report it as approximate, and keep charger readings out of any "off the charger"
-    range. No battery specs are published. The MPY side can't read the battery. **→ docs**
+    range. The MPY side can't read the battery. **→ docs**
+  - **[Official answer, Discord 2026-12-30]** The battery is **1,100 mAh**, with fast charging: full in about
+    **20 minutes**. The team says the one-step-per-30-minutes reading above "may not be
+    accurate", and that the Settings page's battery display is to be fixed. The
+    readings above came from **Developer Preview hardware**, which the team says has
+    relatively low charging efficiency and noise; production hardware has improved
+    charging. Treat these measurements as Developer Preview behaviour.
 - **`CurChargingState`** **[Measured 2026-12-24, fw 0143]**:
   - It **flickers** when the mug moves on its base. Count a change only once it has held
     for about 10 s.
@@ -149,9 +156,39 @@ consequences and bugs it doesn't mention.
     `talMpyExecOneScript` and uploads over WebREPL instead.
   - So `talEnableMPSAutoStart` called from a debug run returns `true` but points the
     mug at an app that isn't installed, and after a power cycle it opens the home screen.
-  - Auto-start needs a real install: an MPS record in the Creator account plus Studio's
-    cloud deployment, which injects the real id. How a third-party developer gets an MPS
-    record wasn't public as of 2026-12-23. Ask PixelMug support on Discord. **→ docs**
+  - Auto-start needs a real install, under a real MPS id. **[Official answer, Discord 2026-12-30]** In the Bubble
+    App, send **`/newMPS`** to the official BubbleBot: it creates an MPS id and an
+    upload token. **`/myMPS`** lists your registrations. Choose the MPS id when
+    deploying. Use **a separate MPS id for each application**: publishing another app
+    under the same id overwrites the first. Auto-start set for an installed app is kept
+    in NVS, so it **survives a power cycle**. Not in the docs yet. **→ docs**
+- **Installing without a cloud server: an unofficial on-ramp.** **[Studio 0.1.4 source;
+  done on the mug 2026-12-30, fw 0143]** Studio's screens only upload an MPS as part of a
+  cloud deployment, which runs the Bot on your own server. The device side can be
+  installed from a computer instead, and it works: [`INSTALLING.md`](../../../INSTALLING.md)
+  is the step-by-step guide, and [`tools/mps-install.mjs`](../../../tools/mps-install.mjs)
+  does it. What it rests on:
+  - **A debug run can't install.** Studio's Bot runtime (`src/runtime/StudioLaunch.js`)
+    redirects every `talMpyExecOneScript` to its own WebREPL upload, whatever the id. So
+    the install call has to come from a Bot running outside Studio, with Studio's agent
+    stopped (two programs answering as one Bot take each other's device replies).
+  - **Packing:** `mpy/` as an uncompressed zip, `<name>-<version>.mps`, every path under
+    `<name>-<version>/`; `mps.json` needs `name` (`[a-z0-9._-]`, ≤ 64) and a semver
+    `version`, and a missing `date` is filled in. The tool's package is byte-for-byte
+    Studio's.
+  - **Uploading:** a multipart POST to `https://us.jeejio.com/im/openApi/mps/file` with
+    `secretKey` (the upload token from `/newMPS`), `appId` (the MPS id) and `file`. The
+    reply's `code` is 200 (or 0) on success.
+  - **Installing:** `talMpyExecOneScript({id, version})` answered **261** for a first
+    install and **263** for an update to a new version; the mug then reported
+    `INSTALL_START`, `INSTALL_SUCCESS` and `MPS_IS_RUNNING` (about 30 s for 800 KB), showing
+    **LOADING** and then a big green checkmark. `talEnableMPSAutoStart({id, version: "",
+    enable: true})` returned `true`, and the app came back after a power cycle.
+  - **Afterwards** the Bot can run in Studio again with "Run device code automatically on
+    start" **off** (or Studio's debug upload replaces the installed app until the next
+    power cycle), and pushes from it reach the installed app. A Bot that sets auto-start
+    itself needs the real MPS id, not Studio's `local-debug`. Studio shows no device log
+    for an installed app.
 - **The 1-second UI poll gets rate-limited.** **[Measured 2026-12-24, Studio v0.1.4]**
   - A watcher in `ui/App.vue` re-fires on every state poll and calls
     `/api/deploy/servers` and the cloud nodes about once a second on any page.
@@ -305,9 +342,13 @@ Docs: *MicroPyxel* (graphics, images, fonts, tilemaps, runtime).
   look off. Trust your eyes.)
 - **[2026-12-13] Dim levels look brighter than their numbers.** For "barely there" on a
   dark screen, use channel values of about 2-4. (8, 10, 13) looked almost fully lit.
-- **The default 16 colours aren't documented**, and nobody has measured them. mugsim
-  assumes Pyxel's 16. Set your colours with `pyxel.set_palette([...], start)` at startup.
-  **→ docs**
+- **The default 16 colours** **[Official answer, Discord 2026-12-30]** are Pyxel's 16, by name: 0 BLACK `000000`,
+  1 NAVY `2B335F`, 2 PURPLE `7E2072`, 3 GREEN `19959C`, 4 BROWN `8B4852`, 5 DARK_BLUE
+  `395C98`, 6 LIGHT_BLUE `A9C1FF`, 7 WHITE `EEEEEE`, 8 RED `D4186C`, 9 ORANGE `D38441`,
+  10 YELLOW `E9C35B`, 11 LIME `70C6A9`, 12 CYAN `7696DE`, 13 GRAY `A3A3A3`, 14 PINK
+  `FF9798`, 15 PEACH `EDC7B0` (constants `COLOR_BLACK` … `COLOR_PEACH`). An image with
+  no palette of its own, or loaded with `include_colors` false or omitted, is quantised
+  to the nearest of these. mugsim uses exactly these. Not in the docs yet. **→ docs**
 
 **Speed** **[Measured 2026-12-04]**: the mug is about 165-300 × slower than desktop
 CPython. A shaded 3D globe ran at about 5 fps. Cache what you can.
@@ -479,6 +520,12 @@ No specs are published. All of this is **[Measured 2026-12-04, pre-142]** (syspr
 
 Docs: *Changelog*, and *MPY basics → MPS Auto Start*.
 
+- **Quitting and relaunching an installed app** **[Seen 2026-12-30, fw 0143]**:
+  - Holding the pad 1 s shows a **QUIT?** prompt over the app. A tap goes back to the app;
+    holding again quits, with a falling-rain animation, to the clock screen.
+  - On the clock screen, tapping to the **Python (dev) icon** and holding 1 s starts the
+    installed app again, with no Studio. (A Studio debug run isn't there to relaunch.)
+  - A power cycle with auto-start on starts it straight away.
 - **Versions** **[Official answer, Discord 2026-12-21]**: 01.01.0142 brought the `temp`
   fix and MPS auto-start (SDK 0.1.11). The docs' changelog puts both under **0143**,
   which OTA offered from 2026-12-22. **→ docs**
@@ -530,8 +577,11 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      - `mpyvm_event.report(code, value, message)` sends an event the other way. `INFO`
        reaches the Bot and WebApp as `mpyVmEvent`, and `ERROR` as `mpyVmError`. The
        message is cut to 63 bytes (Studio's stand-in mirrors the firmware's
-       `char message[64]`). We confirmed this in Studio debug runs; Studio's README says
-       it works for installed apps too.
+       `char message[64]`). We confirmed this in Studio debug runs. **[Official answer, Discord 2026-12-30]** It is a
+       general-purpose channel that works from installed apps too: the Bot receives the
+       messages by listening for device notify events. The team points to the open-source
+       Home Assistant Dashboard (github.com/pixelmug-applications/ha-dashboard) as an
+       example of `report()`.
    - *Suggest:* a device page for each module: the callback's signature and the context
      it runs in, the report codes, the 63-byte limit, and whether reports from an
      installed MPS go through the cloud.
@@ -560,6 +610,9 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
    - *Suggest:* document the step size and the on-charger behaviour, say whether there's a
      way to read the charging state on demand, and publish basic battery and charging
      specs. An MPY battery API would also help apps that run without a Bot.
+   - *Answered on Discord, 2026-12-30:* 1,100 mAh, full in about 20 minutes with fast
+     charging; the readings may not be accurate on Developer Preview hardware, and the
+     Settings page's battery display is to be fixed. Still worth publishing the specs.
 
 5. **Auto-start can't work from a Studio debug run.**
    
@@ -572,6 +625,9 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
      third-party developer gets an MPS record.
    - *Suggest:* a note on the auto-start section that it needs an installed app, and a
      page on how third-party developers install for keeps.
+   - *Answered on Discord, 2026-12-30:* `/newMPS` to the official BubbleBot creates an MPS
+     id and upload token (`/myMPS` lists them); deploy under it, one id per app.
+     Auto-start persists across power cycles (NVS). A docs page would still help.
 
 6. **Loops must sleep, or the app dies.**
    
@@ -762,32 +818,20 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
 
 ## 15. Open questions
 
-None of these had been answered as of 2026-12-30. Each says what we know so far and
-what would settle it. They're worth asking the PixelMug team.
+Each says what we know so far and what would settle it.
 
-- **How does a third-party developer install an app for keeps?** A Studio debug run
-  only uploads over WebREPL (MPS id `local-debug`). A real install needs an MPS record
-  in the Creator account and Studio's cloud deployment, which injects the real id. The
-  MPS list in a developer's Creator account was empty on 2026-12-23, and we found no
-  documented way to get a record. *Settled by:* the team's answer, or a documented publishing flow.
-- **Do reports from an installed app reach the Bot?** In debug runs, Studio relays
-  `mpyvm_event.report()` to the Bot over the LAN, and that works. Studio's README says
-  installed apps can report too, through Bubble's cloud, but we can't test it until we
-  can install one. *Settled by:* one installed app sending an `INFO` report.
-- **Does auto-start survive a power cycle?** `talEnableMPSAutoStart()` returns `true`,
-  but from a debug run there's nothing installed to start. *Settled by:* an installed
-  app with auto-start on, then a power cycle.
-- **What are the battery's specs, and how fast does it charge?** No capacity, runtime or
-  charging specs are published. On the supplied USB-C-to-A cable the level rose about
-  one 20 % step every 30 minutes, and it reads low while on the charger. *Settled by:*
-  published specs, or comparing a USB-C-to-C cable and a wall charger.
+**Answered by the PixelMug team on Discord, 2026-12-30** (details in their sections): how
+to install an app for keeps (`/newMPS`, section 4); whether reports from an installed app
+reach the Bot (yes, section 2); whether auto-start survives a power cycle (yes, NVS,
+section 4); the battery's specs (1,100 mAh, about 20 minutes to full, section 3); the
+default palette (Pyxel's 16, section 6); and `onMessage`'s arguments (one `str`,
+section 2). Not yet tried here: an installed app, its reports, and auto-start after a
+power cycle.
+
 - **Why did a turn on the table sometimes stop the mug?** Twice a full turn dropped the
   mug to its clock screen with the pad untouched and no traceback (see Motion). The Mug
   Launcher now logs each step: "turned N degrees" at half a circle (mugui's
   `Input.log_turns`), "a full turn: home", and the running app's own clean-up, each given
   50 ms to reach Studio. *Settled by:* those lines around the next drop, or the team
   knowing of a firmware reset tied to fast rotation, audio or the charging contact.
-- **What are the 16 default palette colours?** They're used when nothing sets the
-  palette and when images are quantised, but they aren't documented or measured. mugsim
-  assumes Pyxel's 16. *Settled by:* a probe that reads them back with
-  `pyxel.color_rgb()` on the mug, or the team's list.
+

@@ -63,7 +63,7 @@ half 1.
    after power-on.
 9. **Colour**: indices 0-254 with exact RGB, despite `NUM_COLORS = 16`. Dim values glow
    brighter than their numbers (2-4 per channel is "barely there"). The default palette
-   is unmeasured, so set your own.
+   is Pyxel's 16 (confirmed by the team); set your own for anything else.
 10. **Sound**: the speaker is loudest from about 1 to 6 kHz and fades steadily below
     1 kHz (−15 dB at 800 Hz, −28 dB at 500 Hz, nothing measurable at 250 Hz). Pyxel note
     names are two octaves above standard (`a2` = 440 Hz). It's quiet by default, so raise
@@ -71,10 +71,16 @@ half 1.
     Keep a reference to every `audio_service` callback (it doesn't), and record Opus
     with `sink="event"`, not the queue.
 11. **Bot side**: `talPrintText` fails while an MPY app runs. The battery level comes in
-    steps of 20 and reads low on the charger. `CurChargingState` flickers, so debounce
-    it for about 10 s.
+    steps of 20 and reads low on the charger, at least on Developer Preview hardware
+    (the team says those readings may be inaccurate; the battery is 1,100 mAh, about 20
+    minutes to full). `CurChargingState` flickers, so debounce it for about 10 s.
 12. **Studio debug runs are never installs** (MPS id `local-debug`), so auto-start set
-    from one points at nothing.
+    from one points at nothing. To install for keeps, get an MPS id with `/newMPS` from
+    the official BubbleBot, one id per app. Without a cloud server, install the device
+    side with the unofficial on-ramp: [`INSTALLING.md`](../../INSTALLING.md) and
+    `tools/mps-install.mjs` (a Studio debug run can't install: Studio redirects the call).
+    Auto-start then survives power cycles, and after a quit the app starts again from the
+    mug's Python (dev) icon.
 
 ## How to work on a PixelMug task
 

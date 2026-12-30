@@ -29,6 +29,11 @@ what the official docs don't say yet:
 
 Ask in your own words; the skill comes in when the work is about the mug. For example:
 
+- *"Install my app on the mug for keeps, so it survives a power cycle."* It walks through
+  the unofficial on-ramp ([INSTALLING.md](INSTALLING.md)): an MPS id from `/newMPS`, then
+  `tools/mps-install.mjs` to upload and install it without a cloud server. No AI needed
+  for that part: the guide is written for people.
+
 - *"Make a mug app where tilting rolls a marble around a maze."* It writes the
   MicroPython with mugui's input, sized for 32 × 16, and tries it in mugsim before the mug.
 - *"My app works for a few seconds and then the mug goes back to its home screen."* It
@@ -84,6 +89,8 @@ The skill triggers on PixelMug work by itself: mug MicroPython, `micropyxel`,
 ## What's inside
 
 ```
+INSTALLING.md                             installing an app for keeps, without a server (for people)
+tools/mps-install.mjs                     the script that guide uses: pack, upload, install
 skills/pixelmug-development/
 ├── SKILL.md                              what to use when, the gotchas that bite first, how to work
 ├── references/
