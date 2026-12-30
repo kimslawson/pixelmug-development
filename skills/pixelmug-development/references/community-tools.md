@@ -169,8 +169,9 @@ Tilt steps fire past `tilt_deg` (12°) and repeat while held (`repeat_first_s`,
 `repeat_s`). A tilt counts as let go below 60 % of `tilt_deg`. A shake is
 `shake_jolts` (4) swings past `shake_g` (0.8 g) within 1 s. A spin is a turn of about a
 full circle on the table (`spin_deg`, 330°: hands stop short) within `spin_s` (3 s), at
-least 85 % of it one way, not counting readings while tipped past 45°. `invert_x` and `invert_y`
-flip `downhill`. **Use `mugui.Input` for all input in an app the launcher may run:**
+least 85 % of it one way, not counting readings while tipped past 45°.
+`mugui.Input.log_turns = True` prints when a turn passes half a circle, for chasing
+problems (the Mug Launcher sets it). `invert_x` and `invert_y` flip `downhill`. **Use `mugui.Input` for all input in an app the launcher may run:**
 the launcher stops apps through its `between_frames` hook.
 
 ### Settings: kept in NVS
@@ -203,9 +204,14 @@ Keep to the house style, so every mug app feels the same:
   They fill the bottom row (rows 9-15). They're right-aligned if they fit; otherwise
   the row pans so the focused button and a peek of the next stay in view. Labels show
   in full up to 7 characters. `disabled=(i,)` greys a button and the focus skips it.
-- **Icons are 7 × 7 and one colour**: `warning`, `info`, `question`, `error`, `ok`,
-  `mug`, `heart`, your own as 7 strings of `#`/`.`, or `None` for a full-width title. Keep
-  them monochrome.
+- **Icons are 7 × 7 and one colour, and they live in the Mug Moji font, not in code**:
+  `mugui.ICONS` maps each name (`warning`, `info`, `question`, `error`, `ok`, `mug`,
+  `heart`, `calendar`, `settings`) to a Mug Moji character, and the dialog draws that
+  glyph's one-colour shape. Any other Mug Moji character works too (`icon="★"`), as do
+  your own 7 strings of `#`/`.`, or `None` for a full-width title. `mugui.icon_rows(icon,
+  size=5)` gives the 5 × 5 version from Mug Moji 5, for small spots in your own drawing.
+  The package carries `mug-moji.mugfont.json` and `mug-moji5.mugfont.json` (an app's own
+  `fonts/` copies win), so an icon is changed by editing the font.
 - **Titles**: 6 characters fit beside an icon (8 without). Longer ones scroll as a
   **marquee**: pinned 3 s, a smooth scroll at 10 px/s, pinned 3 s at the end, then back.
   The window starts 1 px left of the text, so a sliver of the scrolling letter shows.
@@ -251,7 +257,7 @@ dropped, because grey partial pixels read as noise at this size.
 | **Mug Sans** | Proportional: 5 px capitals, 4 px x-height, 1 px descenders, 1 px tracking. i l . , : ! ' are 1 px, M W m w 5 px, digits 3 px (they line up). ASCII plus • and arrows ← ↑ → ↓. mugui's default |
 | Mug OEM | The built-in font as measured, monospaced, with k and m fixed |
 | Mug LCD 5x7 | 5 × 7 in a 6 × 8 cell, after the HD44780 character LCD: 5 characters × 2 lines |
-| Mug Moji / Mug Moji 5 | 15 **colour** symbols (☕ ❤ ✓ ✗ ⚠ ★ ☀ ☁ ☂ ⚡ ❄ ♪ ☺ ✉ ⏰), 7 px or 5 px tall, each with a one-colour version |
+| Mug Moji / Mug Moji 5 | 24 **colour** symbols, 7 px or 5 px tall, each with a one-colour version: ☕ ❤ ✓ ✗ ⚠ ★ ☀ ☁ ☂ ⚡ ❄ ♪ ☺ ✉ ⏰ ℹ ❓ ⊗ ⚙ 📅, and in the Private Use Area a mug without steam (U+E000), a maze (U+E001) and a note (U+E002). The one-colour versions are mugui's icons, and the apps' own |
 | Bubble's Bot text fonts | `talPrintText`'s SMALL, MEDIUM and LARGE. They're Bubble's, so they aren't shipped: `fonts/tools/bubble/` fetches them through the Bot SDK and decodes them to BDF, or to mug font sources with `--source` |
 
 ```python
@@ -286,7 +292,9 @@ are relative to that folder.
 - **Editor**: `python3 editor/server.py` (http://127.0.0.1:8750). Paint
   pixels, set widths, bearings and kerning (click between two letters in a preview), and
   compare fonts with samples on a 32 × 16 mug. Colour fonts get a Pixels | Colour switch.
-  ⌘S saves and rebuilds.
+  ⌘S saves, rebuilds, and copies the built fonts to where they're used (in the working
+  repo through `shared/mugui/sync.py`: mugui, every app, Holler's WebApp; in the public
+  mugui repo, into the package beside the fonts), so editing is the whole job.
 - **Measuring** (working repo only): `pixelmug-apps/fontprobe` measures every glyph of
   every font on the real mug, and its `catalogue.py` writes the catalogue entries.
   `pixelmug-apps/fontlab` compares the fonts and styles on the LEDs. Check a new font
@@ -345,7 +353,10 @@ and switches between them from the Bot, with no reinstall.
   (mugui's `"spin"`) goes back to the apps screen, as `/home` does. **[Verified on the mug
   2026-12-27, fw 0143]** Turn it without touching the pad: the first try dropped to the
   mug's clock screen instead, most likely because a hand rested on the pad (the
-  firmware's 1 s quit). That cause is likely, not proven.
+  firmware's 1 s quit). That cause is likely, not proven. Twice since, a turn with the pad
+  untouched also dropped to the clock, with no traceback; it's unexplained, so the
+  launcher logs each step ("turned N degrees", "a full turn: home", then the app's
+  clean-up) to show how far the next one gets.
 - **[Verified on the mug 2026-12-23, fw 0143, Studio debug run]**: `/run`, `/home` and
   taps switch apps cleanly. pyxel restarts fine app after app, and free heap stayed at
   about 4.3 MB after four big apps.
@@ -410,7 +421,9 @@ The recording goes to the Bot over a Bot HTTP route (`bot/talk.js`: declared und
 `Content-Length` and `Connection: close`), which passes it to the other mugs. The URL it
 gives the mugs has the computer's LAN address in place of Studio's `.local` name.
 `tools/devrelay.mjs` stands in for the Bot between two mugsims. One `spectrum_analyzer`
-drives the meter, switched between microphone and speaker with `enable_on_pcm`.
+drives the meter, switched between microphone and speaker with `enable_on_pcm`. A Mic
+setting sets `input_gain`, 4× the firmware's 25 by default (100), since the firmware's own
+level recorded messages too quiet to hear well.
 
 **Samples** (`mugsynth/mpy/engine.py`, `dsp.py`): one PCM stream plays at a time, so mix
 every voice yourself. Keep samples at 16 kHz (the speaker is about 8 dB down by 8 kHz),

@@ -353,6 +353,12 @@ Docs: *G-sensor* (readings, events, axes). **[Measured 2026-12-08, pre-142]**
   - Whoever turns the mug must keep off the touch pad, or holding it for 1 s quits the
     app (the firmware's long-press exit). A first try that dropped to the clock screen
     was most likely that: likely, not proven.
+  - **Not every drop is the pad.** **[Seen 2026-12-27, fw 0143]** Twice, a turn made
+    with the pad untouched dropped the mug to its clock screen, with no Python traceback,
+    so something below Python stopped or reset it. Both times the running app was
+    Mugtalk, which keeps the microphone, speaker and spectrum analyser open; one was on
+    the charging base. Four other turns that day went home cleanly, two of them from
+    Mugtalk. Unexplained: see Open questions.
 - Accel is the simplest tilt input: upright ≈ (0, 0, 1), ax ≈ −sin(tilt left),
   ay ≈ −sin(tilt toward the user).
 - Events:
@@ -406,6 +412,12 @@ Docs: *Audio Service*, *MicroPyxel → sound / audio*, *Prompt Sound Player*.
   - The default `input_gain` is 25.0. Recording at 16 kHz worked after
     `deinit()` and `init(enable_input=True, …)`, and playback resumed after another
     `deinit()` and `init()`. **→ docs**
+  - **The default gain records speech quietly.** **[Measured 2026-12-27, fw 0143]** At 25,
+    a spoken take could peak at as little as 7 % of full scale, and voice messages played
+    back too quiet to follow. At `input_gain=100` they were "good and loud": the loudest
+    moments reached 63 % of full scale. The official audio-opus-record example uses 150.
+    Louder speech also made bigger Opus packets (about 1.8 KB/s against 1.2 KB/s at 25).
+    **→ docs** (what scale the gain uses, and a recommended value for speech)
 - **Keep your own reference to `audio_service` callbacks.** **[Measured 2026-12-27, fw
   0143]** `audio.on("record_frame", self._frame)`, with the bound method made on the
   spot, crashed inside `audio.poll()` with "TypeError: 'str' object isn't callable" (a
@@ -727,6 +739,14 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
     - *Suggest:* add that delay, and recommend `Content-Length` plus
       `Connection: close` for Bot HTTP routes the MPY side calls.
 
+22. **`audio_service`'s microphone gain.**
+    - *Now:* `configure(input_gain=…)` is described as a multiplier, "chosen based on
+      actual recording results", with no default or scale given.
+    - *Found (fw 0143, 2026-12-27):* the default is 25.0 (from `audio.stats()`), which
+      recorded speech too quietly for voice messages (as little as 7 % of full scale);
+      100 was clear and loud (peaks around 63 %). The official Opus example uses 150.
+    - *Suggest:* give the default, what 1.0 means, and a recommended range for speech.
+
 ## 14. Bubble App and the Agents store
 
 **[Measured 2026-12-07]**
@@ -742,7 +762,7 @@ with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
 
 ## 15. Open questions
 
-None of these had been answered as of 2026-12-26. Each says what we know so far and
+None of these had been answered as of 2026-12-30. Each says what we know so far and
 what would settle it. They're worth asking the PixelMug team.
 
 - **How does a third-party developer install an app for keeps?** A Studio debug run
@@ -761,6 +781,12 @@ what would settle it. They're worth asking the PixelMug team.
   charging specs are published. On the supplied USB-C-to-A cable the level rose about
   one 20 % step every 30 minutes, and it reads low while on the charger. *Settled by:*
   published specs, or comparing a USB-C-to-C cable and a wall charger.
+- **Why did a turn on the table sometimes stop the mug?** Twice a full turn dropped the
+  mug to its clock screen with the pad untouched and no traceback (see Motion). The Mug
+  Launcher now logs each step: "turned N degrees" at half a circle (mugui's
+  `Input.log_turns`), "a full turn: home", and the running app's own clean-up, each given
+  50 ms to reach Studio. *Settled by:* those lines around the next drop, or the team
+  knowing of a firmware reset tied to fast rotation, audio or the charging contact.
 - **What are the 16 default palette colours?** They're used when nothing sets the
   palette and when images are quantised, but they aren't documented or measured. mugsim
   assumes Pyxel's 16. *Settled by:* a probe that reads them back with
