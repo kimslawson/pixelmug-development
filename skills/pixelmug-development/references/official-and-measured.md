@@ -550,6 +550,22 @@ they can go straight to the PixelMug team, on Discord or as a pull request to
 what firmware), and what would help. Unless noted, the testing was on a PixelMug S1 Pro
 with `@jeejio-bubble/bot` 0.1.9-0.1.11 and PixelMug Studio 0.1.4.
 
+**Status [Official answer, 2026-12-30]:** the PixelMug team acknowledged the list on
+Discord and is reviewing it, item by item, with the firmware, SDK and Studio teams. Their
+order: first, add the missing API details, limits, parameter formats and device
+behaviour to the docs; then correct docs that don't match the implementation; then
+pick out what should be fixed in the firmware, SDK or Studio; and say which behaviours
+are officially supported and which are implementation details. They'll update the docs
+and changelog as each item is verified.
+
+- Items marked *Answered on Discord* have the team's answer already; the rest are
+  **pending**. When the docs or changelog cover one, mark it done here and remove it
+  from the sections above (see "Keeping it current" in SKILL.md).
+- When they call a behaviour an implementation detail rather than supported, say so
+  beside it, so apps don't come to depend on it.
+- Items 20-22 were written after the list and its 2026-12-27 follow-up for the Discord
+  thread were drafted, so they may not have been posted yet.
+
 1. **The S1 RPC names are aliases, which the docs don't say.**
    
    - *Now:* the S1 RPC page lists `talGetWaterTemperature()` and `talGetDisplayOnOff()`,
